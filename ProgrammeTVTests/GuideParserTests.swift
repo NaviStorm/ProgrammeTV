@@ -132,6 +132,15 @@ struct GuideParserTests {
         }
     }
 
+    @Test(arguments: [
+        ("Astronomie (partie 2) (S1E10)", "Astronomie (partie 2)", "Saison 1, épisode 10"), ("(S1E1404)", nil, "Saison 1, épisode 1404"),
+        ("La fête (suite) S2 (10/20)", "La fête (suite)", "Saison 2, épisode 10"), ("La danse", "La danse", nil),
+    ] as [(String, String?, String?)])
+    func readsSeasonAndEpisode(subtitle: String, name: String?, number: String?) {
+        #expect(Episode(subtitle)?.name == name)
+        #expect(Episode(subtitle)?.number == number)
+    }
+
     @Test func toleratesBrokenPages() {
         #expect(GuideParser.nowPlaying("<html><p class=\"x\">Oups & <b").isEmpty)
         #expect(GuideParser.program("") == nil)

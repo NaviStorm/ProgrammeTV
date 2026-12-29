@@ -31,6 +31,10 @@ struct ProgramView: View {
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(detail.title).font(.title2.bold())
+                        if let episode = Episode(broadcast?.subtitle) {
+                            if let number = episode.number { Text(number).font(.headline) }
+                            if let name = episode.name { Text(name).font(.subheadline) }
+                        }
                         Text(detail.tags.joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -75,7 +79,7 @@ struct ProgramView: View {
         guard let slug else {
             state = .loaded(ProgramDetail(
                 title: title,
-                tags: [broadcast?.subtitle, broadcast?.category, broadcast.map(ParisTime.range)].compactMap { $0 },
+                tags: [broadcast?.category, broadcast.map(ParisTime.range)].compactMap { $0 },
                 summary: broadcast?.summary, credits: [], airings: []
             ))
             return
