@@ -11,8 +11,13 @@ Ouvrir `ProgrammeTV.xcodeproj` dans Xcode, choisir le schéma `ProgrammeTV` et u
 - `ProgrammeTV/Models` : chaînes, diffusions, heure de Paris
 - `ProgrammeTV/Services/GuideParser.swift` : lecture des pages du site ; à revoir si sa présentation change
 - `ProgrammeTV/Services/GuideService.swift` : téléchargement, cache de cinq minutes
+- `ProgrammeTV/Services/PosterFinder.swift` : image d'un film ou d'une série cherchée sur TMDB quand le site n'en a pas
 - `ProgrammeTV/Views` : écrans ; `HomeView` est l'accueil, `SplitScreen` place liste et fiche côte à côte sur l'iPhone Duo ouvert
 - `ProgrammeTVTests` : tests sur des pages d'exemple inventées
+
+## Clé TMDB
+
+Coller la clé d'API ou le jeton de lecture [TMDB](https://www.themoviedb.org/settings/api) dans `ProgrammeTV/Resources/TMDB.txt`, sans rien d'autre. Git ignore ce fichier ; sans lui, l'application marche, mais sans ces images. TMDB est gratuit pour un usage non commercial et demande d'être cité.
 
 ## Source des données
 

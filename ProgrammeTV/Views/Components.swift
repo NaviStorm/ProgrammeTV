@@ -23,41 +23,108 @@ struct ChannelLogo: View {
     }
 }
 
-/// Fournit l'image d'une diffusion, cherchée dans la fiche du programme si la grille n'en a pas.
-struct BroadcastImage<Content: View>: View {
-    let broadcast: Broadcast
-    @ViewBuilder let content: (URL?) -> Content
-    @State private var found: URL?
+/// Programme à illustrer.
+struct ImageRequest: Hashable {
+    var imageURL: URL?
+    var slug: String?
+    let title: String
+    var kind: String?
+}
+
+extension Broadcast {
+    var imageRequest: ImageRequest { ImageRequest(imageURL: imageURL, slug: programSlug, title: title, kind: kind) }
+}
+
+/// Cherche l'image d'un programme dans la grille, puis dans sa fiche, puis sur TMDB.
+/// Passe à la source suivante si l'image manque ou si son adresse ne marche plus.
+struct ProgramImage<Content: View>: View {
+    private enum Source { case grid, page, tmdb }
+
+    let request: ImageRequest
+    /// Reçoit l'image, ou `nil`, et indique si un chargement est en cours.
+    @ViewBuilder let content: (Image?, Bool) -> Content
+    @State private var url: URL?
+    @State private var source = Source.grid
 
     var body: some View {
-        ZStack { content(broadcast.imageURL ?? found) }
-            .task(id: broadcast.id) {
-                guard broadcast.imageURL == nil, let slug = broadcast.programSlug else { return }
+        ZStack {
+            if let url {
+                AsyncImage(url: url) { phase in
+                    if let error = phase.error {
+                        ZStack {
+                            content(nil, false)
+                            // Vue à part : une tâche posée sur un contenu vide ne démarrerait pas.
+                            Color.clear.frame(width: 0, height: 0)
+                                .task { if Self.isDeadLink(error) { await searchNext() } }
+                        }
+                    } else {
+                        content(phase.image, phase.image == nil)
+                    }
+                }
+                .id(url)
+            } else {
+                content(nil, false)
+            }
+        }
+        .task(id: request) {
+            guard url == nil else { return }
+            if let gridURL = request.imageURL {
+                url = gridURL
+            } else {
                 // Laisse passer les programmes qui ne font que défiler.
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                found = await GuideService.shared.programImage(slug: slug)
+                await searchNext()
             }
+        }
+    }
+
+    private func searchNext() async {
+        let detail = await GuideService.shared.programDetail(slug: request.slug)
+        guard !Task.isCancelled else { return }
+        if source == .grid {
+            source = .page
+            if let pageURL = detail?.imageURL, pageURL != url {
+                url = pageURL
+                return
+            }
+        }
+        guard source == .page else { return }
+        var found: URL?
+        if let reference = ProgramReference(title: request.title, kind: request.kind, detail: detail) {
+            found = await PosterFinder.shared.image(for: reference)
+            guard !Task.isCancelled else { return }
+        }
+        source = .tmdb
+        url = found
+    }
+
+    /// Une coupure du réseau ou un défilement ne dit rien de l'adresse.
+    private static func isDeadLink(_ error: Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return true }
+        return ![.cancelled, .notConnectedToInternet, .networkConnectionLost, .timedOut].contains(code)
     }
 }
 
 /// Vignette d'un programme. Ne prend aucune place si l'image manque.
 struct Thumbnail: View {
-    let url: URL?
+    let request: ImageRequest
 
     var body: some View {
-        if let url {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else {
-                    Rectangle().fill(.quaternary)
+        ProgramImage(request: request) { image, isLoading in
+            if image != nil || isLoading {
+                Group {
+                    if let image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Rectangle().fill(.quaternary)
+                    }
                 }
+                .frame(width: 96, height: 54)
+                .clipShape(.rect(cornerRadius: 6))
             }
-            .frame(width: 96, height: 54)
-            .clipShape(.rect(cornerRadius: 6))
-            .accessibilityHidden(true)
         }
+        .accessibilityHidden(true)
     }
 }
 
@@ -104,8 +171,14 @@ struct NoFavoritesView: View {
 
 struct SourceFooter: View {
     var body: some View {
-        Link("Source : guidetvplus.com", destination: GuideParser.baseURL)
-            .font(.footnote)
+        VStack(alignment: .leading, spacing: 6) {
+            Link("Source : guidetvplus.com", destination: GuideParser.baseURL)
+            Link("Certaines images : TMDB", destination: URL(string: "https://www.themoviedb.org")!)
+            Text("Cette app utilise l'API de TMDB, mais n'est ni approuvée ni certifiée par TMDB.")
+                .foregroundStyle(.secondary)
+        }
+        .font(.footnote)
+        .buttonStyle(.borderless)
     }
 }
 

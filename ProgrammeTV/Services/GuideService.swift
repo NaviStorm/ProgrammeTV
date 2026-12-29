@@ -31,8 +31,7 @@ actor GuideService {
     private let session: URLSession
     private let lifetime: TimeInterval = 5 * 60
     private var cache: [String: Entry] = [:]
-    /// Images trouvées dans les fiches, une seule demande par programme.
-    private var images: [String: Task<URL?, Error>] = [:]
+    private var details: [String: Task<ProgramDetail, Error>] = [:]
 
     init() {
         let configuration = URLSessionConfiguration.ephemeral
@@ -65,14 +64,16 @@ actor GuideService {
         return detail
     }
 
-    /// Image de la fiche, pour les chaînes dont la grille n'en donne pas (RTL9, par exemple).
-    func programImage(slug: String) async -> URL? {
-        let task = images[slug] ?? Task { try await program(slug: slug).imageURL }
-        images[slug] = task
+    /// Fiche gardée tant que l'app est ouverte, pour trouver l'image d'un programme
+    /// dont la grille n'en donne pas (RTL9, par exemple).
+    func programDetail(slug: String?) async -> ProgramDetail? {
+        guard let slug else { return nil }
+        let task = details[slug] ?? Task { try await program(slug: slug) }
+        details[slug] = task
         do {
             return try await task.value
         } catch {
-            images[slug] = nil // Nouvel essai au prochain affichage.
+            details[slug] = nil // Nouvel essai au prochain affichage.
             return nil
         }
     }

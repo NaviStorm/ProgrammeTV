@@ -13,17 +13,22 @@ struct ProgramView: View {
         LoadableView(state: state, retry: load) { detail in
             List {
                 Section {
-                    if let imageURL = imageURL ?? detail.imageURL {
-                        AsyncImage(url: imageURL) { phase in
-                            if let image = phase.image {
-                                image.resizable().scaledToFit()
-                            } else {
-                                Rectangle().fill(.quaternary).aspectRatio(16 / 9, contentMode: .fit)
-                            }
+                    ProgramImage(request: ImageRequest(imageURL: imageURL, slug: slug, title: title, kind: broadcast?.kind)) { image, isLoading in
+                        if let image {
+                            image.resizable().scaledToFit()
+                        } else {
+                            Rectangle().fill(.quaternary).aspectRatio(16 / 9, contentMode: .fit)
+                                .overlay {
+                                    if !isLoading {
+                                        Image(systemName: Genre(broadcast?.category).symbol)
+                                            .font(.largeTitle)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
                         }
-                        .listRowInsets(EdgeInsets())
-                        .accessibilityHidden(true)
                     }
+                    .listRowInsets(EdgeInsets())
+                    .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(detail.title).font(.title2.bold())
                         Text(detail.tags.joined(separator: " · "))

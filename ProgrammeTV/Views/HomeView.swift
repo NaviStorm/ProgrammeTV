@@ -240,10 +240,8 @@ private struct BroadcastCard: View {
                 Image(systemName: genre.symbol)
                     .font(.title2)
                     .foregroundStyle(genre.color)
-                BroadcastImage(broadcast: broadcast) { url in
-                    if let url {
-                        AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
-                    }
+                ProgramImage(request: broadcast.imageRequest) { image, _ in
+                    if let image { image.resizable().scaledToFill() }
                 }
             }
             .frame(width: height * 16 / 9, height: height)

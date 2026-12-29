@@ -1,0 +1,199 @@
+import Foundation
+import os
+
+/// Ce que l'on sait d'un film ou d'une série, pour retrouver la bonne version sur TMDB.
+struct ProgramReference: Hashable, Sendable {
+    /// Titre de la grille et titre de la fiche, parfois un peu différents.
+    var titles: [String]
+    var isSeries: Bool
+    var year: Int?
+    var directors: [String] = []
+    var actors: [String] = []
+
+    init(titles: [String], isSeries: Bool, year: Int? = nil, directors: [String] = [], actors: [String] = []) {
+        self.titles = titles
+        self.isSeries = isSeries
+        self.year = year
+        self.directors = directors
+        self.actors = actors
+    }
+
+    /// `nil` si le programme n'est ni un film ni une série.
+    init?(title: String, kind: String?, detail: ProgramDetail?) {
+        let tags = detail?.tags ?? []
+        if tags.contains(where: { ["Film", "Téléfilm"].contains($0) }) {
+            isSeries = false
+        } else if tags.contains("Série") {
+            isSeries = true
+        } else if kind == "Film" || kind == "Série" {
+            isSeries = kind == "Série"
+        } else {
+            return nil
+        }
+        titles = [title]
+        if let other = detail?.title, other != title { titles.append(other) }
+        year = tags.lazy.compactMap { Int($0.filter(\.isNumber)) }.first { (1880...2100).contains($0) }
+        func names(_ role: String) -> [String] {
+            (detail?.credits ?? []).filter { $0.role == role }.flatMap { $0.names.components(separatedBy: ", ") }
+        }
+        directors = names("Réalisation")
+        actors = names("Avec")
+    }
+}
+
+/// Cherche sur TMDB l'image d'un film ou d'une série que guidetvplus.com n'illustre pas.
+/// Dans le doute entre plusieurs versions, ne renvoie rien.
+actor PosterFinder {
+    typealias Fetch = @Sendable (URLRequest) async throws -> Data
+
+    static let shared = PosterFinder(key: bundledKey()) { request in
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let code = (response as? HTTPURLResponse)?.statusCode, code != 200 { throw GuideError.server(code) }
+        return data
+    }
+
+    private static let log = Logger(subsystem: "com.tandreuperouges.programmetv", category: "TMDB")
+    private let key: String?
+    private let fetch: Fetch
+    private var results: [ProgramReference: Task<URL?, Error>] = [:]
+
+    init(key: String?, fetch: @escaping Fetch) {
+        self.key = key
+        self.fetch = fetch
+    }
+
+    func image(for reference: ProgramReference) async -> URL? {
+        guard key != nil else {
+            Self.log.notice("Pas de clé TMDB : \(reference.titles[0], privacy: .public) reste sans image")
+            return nil
+        }
+        let task = results[reference] ?? Task { try await search(reference) }
+        results[reference] = task
+        do {
+            return try await task.value
+        } catch {
+            Self.log.error("TMDB : \(error.localizedDescription, privacy: .public)")
+            results[reference] = nil // Nouvel essai au prochain affichage.
+            return nil
+        }
+    }
+
+    // MARK: Recherche
+
+    private func search(_ reference: ProgramReference) async throws -> URL? {
+        let kind = reference.isSeries ? "tv" : "movie"
+        var candidates: [Candidate] = []
+        for title in reference.titles where candidates.isEmpty {
+            let page: Page = try await get("search/\(kind)", ["query": title, "language": "fr-FR"])
+            candidates = page.results.filter { $0.matches(titles: reference.titles) }
+        }
+        if let year = reference.year {
+            candidates.removeAll { candidate in
+                guard let release = candidate.year else { return true }
+                // La fiche d'une série donne l'année de l'épisode, pas celle du début de la série.
+                return reference.isSeries ? release > year : abs(release - year) > 1
+            }
+        }
+        if candidates.count == 1, reference.year != nil { return candidates[0].imageURL }
+
+        let isVerifiable = !reference.directors.isEmpty || !reference.actors.isEmpty
+        guard isVerifiable else { return candidates.count == 1 ? candidates[0].imageURL : nil }
+
+        var agreeing: [(candidate: Candidate, both: Bool)] = []
+        for candidate in candidates {
+            let credits = reference.isSeries ? "aggregate_credits" : "credits"
+            let details: Details = try await get("\(kind)/\(candidate.id)", ["append_to_response": credits, "language": "fr-FR"])
+            let sameDirector = details.directors.shares(1, with: reference.directors)
+            let sameActors = details.actors.shares(min(2, reference.actors.count), with: reference.actors)
+            if sameDirector || sameActors { agreeing.append((candidate, sameDirector && sameActors)) }
+        }
+        if agreeing.count > 1 { agreeing.removeAll { !$0.both } }
+        return agreeing.count == 1 ? agreeing[0].candidate.imageURL : nil
+    }
+
+    private func get<Response: Decodable>(_ path: String, _ query: [String: String]) async throws -> Response {
+        var components = URLComponents(string: "https://api.themoviedb.org/3/\(path)")
+        var items = query.map { URLQueryItem(name: $0.key, value: $0.value) }
+        let key = key ?? ""
+        // Le site propose une clé courte et un jeton long : les deux conviennent.
+        let isToken = key.count > 40
+        if !isToken { items.append(URLQueryItem(name: "api_key", value: key)) }
+        components?.queryItems = items
+        guard let url = components?.url else { throw GuideError.unreadable }
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        if isToken { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(Response.self, from: try await fetch(request))
+    }
+
+    /// Clé collée dans `Resources/TMDB.txt`, fichier que git ignore.
+    private static func bundledKey() -> String? {
+        guard let url = Bundle.main.url(forResource: "TMDB", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return key.isEmpty || key.contains("COLLER_ICI") ? nil : key
+    }
+}
+
+// MARK: Réponses de TMDB
+
+private struct Page: Decodable {
+    let results: [Candidate]
+}
+
+private struct Candidate: Decodable {
+    let id: Int
+    let title, originalTitle, name, originalName: String?
+    let releaseDate, firstAirDate: String?
+    let backdropPath, posterPath: String?
+
+    var year: Int? { (releaseDate ?? firstAirDate).flatMap { Int($0.prefix(4)) } }
+
+    /// L'image en largeur convient mieux aux cartes ; l'affiche sert de secours.
+    var imageURL: URL? {
+        (backdropPath ?? posterPath).flatMap { URL(string: "https://image.tmdb.org/t/p/w780\($0)") }
+    }
+
+    func matches(titles: [String]) -> Bool {
+        [title, originalTitle, name, originalName].compactMap { $0 }.shares(1, with: titles)
+    }
+}
+
+private struct Details: Decodable {
+    struct Credits: Decodable {
+        let cast: [Person]?
+        let crew: [Person]?
+    }
+
+    struct Person: Decodable {
+        struct Job: Decodable { let job: String? }
+        let name: String?
+        let job: String?
+        let jobs: [Job]?
+    }
+
+    let credits, aggregateCredits: Credits?
+    let createdBy: [Person]?
+
+    var actors: [String] { ((credits ?? aggregateCredits)?.cast ?? []).compactMap(\.name) }
+
+    var directors: [String] {
+        let crew = (credits ?? aggregateCredits)?.crew ?? []
+        let directing = crew.filter { $0.job == "Director" || $0.jobs?.contains { $0.job == "Director" } == true }
+        return (directing + (createdBy ?? [])).compactMap(\.name)
+    }
+}
+
+private extension [String] {
+    /// Compare sans tenir compte des accents, des majuscules ni de la ponctuation.
+    func shares(_ count: Int, with others: [String]) -> Bool {
+        func keys(_ names: [String]) -> Set<String> {
+            Set(names.map {
+                $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
+                    .filter { $0.isLetter || $0.isNumber }
+            }.filter { !$0.isEmpty })
+        }
+        return count > 0 && keys(self).intersection(keys(others)).count >= count
+    }
+}
