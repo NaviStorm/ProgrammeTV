@@ -96,3 +96,39 @@ struct ProgramDetail: Sendable {
     let credits: [Credit]
     let airings: [Airing]
 }
+
+/// Toutes les chaînes sur une journée, de minuit à 3 h le lendemain.
+struct DayGrid: Sendable {
+    static let duration: TimeInterval = 27 * 3600
+
+    let dayStart: Date
+    let rows: [Evening]
+
+    /// Réunit les tranches horaires publiées par le site. Un programme présent
+    /// dans deux tranches n'est gardé qu'une fois, et finit quand le suivant commence.
+    static func merge(slices: [[Evening]], extras: [Evening], order: [Channel], dayStart: Date) -> DayGrid {
+        var byChannel: [String: [Date: Broadcast]] = [:]
+        var found: [String: Channel] = [:]
+        for evening in slices.joined() {
+            found[evening.channel.slug] = evening.channel
+            for broadcast in evening.broadcasts {
+                let known = byChannel[evening.channel.slug, default: [:]][broadcast.start]
+                if known == nil || known?.imageURL == nil {
+                    byChannel[evening.channel.slug, default: [:]][broadcast.start] = broadcast
+                }
+            }
+        }
+        let end = dayStart.addingTimeInterval(duration)
+        func row(_ channel: Channel) -> Evening? {
+            guard let known = byChannel[channel.slug] else { return nil }
+            var broadcasts = known.values.sorted { $0.start < $1.start }
+            for index in broadcasts.indices {
+                broadcasts[index].end = index + 1 < broadcasts.count ? broadcasts[index + 1].start : max(end, broadcasts[index].start)
+            }
+            return Evening(channel: channel, broadcasts: broadcasts)
+        }
+        let ordered = Set(order.map(\.slug))
+        let others = found.values.filter { !ordered.contains($0.slug) }.sorted { $0.name < $1.name }
+        return DayGrid(dayStart: dayStart, rows: (order + others).compactMap(row) + extras)
+    }
+}

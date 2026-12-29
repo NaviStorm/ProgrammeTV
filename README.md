@@ -1,6 +1,6 @@
 # Programme TV
 
-Application iPhone (Swift, SwiftUI, iOS 17 et plus) qui affiche les programmes de [guidetvplus.com](https://guidetvplus.com).
+Application iPhone (Swift, SwiftUI, iOS 18 et plus) qui affiche les programmes de [guidetvplus.com](https://guidetvplus.com).
 
 ## Ouvrir et compiler
 

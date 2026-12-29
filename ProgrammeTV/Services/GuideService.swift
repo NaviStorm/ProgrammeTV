@@ -50,6 +50,47 @@ actor GuideService {
         return result
     }
 
+    /// Chaque page « colonnes » couvre environ quatre heures à partir de l'heure demandée,
+    /// pour les quarante chaînes principales. Les favorites absentes de ces pages
+    /// sont ajoutées à partir de leur propre grille.
+    func dayGrid(favorites: Set<String>, refresh: Bool = false) async throws -> DayGrid {
+        let dayStart = ParisTime.calendar.startOfDay(for: .now)
+        async let playing = nowPlaying(refresh: refresh)
+        let slices = try await withThrowingTaskGroup(of: [Evening].self) { group in
+            for hour in [0, 3, 6, 9, 13, 17, 21, 23] {
+                group.addTask {
+                    let html = try await self.page("/programme-tv/colonnes/?heure=\(hour)", refresh: refresh)
+                    let slice = GuideParser.evenings(html)
+                    guard !slice.isEmpty else { throw GuideError.unreadable }
+                    return slice
+                }
+            }
+            var slices: [[Evening]] = []
+            for try await slice in group { slices.append(slice) }
+            return slices
+        }
+        let channels = try await playing.map(\.channel)
+        let covered = Set(slices.joined().map(\.channel.slug))
+        let missing = channels.filter { favorites.contains($0.slug) && !covered.contains($0.slug) }
+        let extras = await withTaskGroup(of: Evening?.self) { group in
+            for channel in missing {
+                group.addTask {
+                    let schedule = try? await self.schedule(channel: channel.slug, day: .today, refresh: refresh)
+                    return schedule.map { Evening(channel: channel, broadcasts: $0.broadcasts) }
+                }
+            }
+            var rows: [Evening] = []
+            for await row in group { if let row { rows.append(row) } }
+            return rows
+        }
+        return DayGrid.merge(
+            slices: slices,
+            extras: extras.sorted { $0.channel.name < $1.channel.name },
+            order: channels,
+            dayStart: dayStart
+        )
+    }
+
     /// Une grille vide est normale : le site n'a pas les programmes de toutes les chaînes.
     func schedule(channel slug: String, day: Day, refresh: Bool = false) async throws -> ChannelSchedule {
         let suffix = day == .tomorrow ? "demain/" : ""

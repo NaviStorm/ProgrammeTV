@@ -12,6 +12,8 @@ struct ProgrammeTVApp: App {
     var body: some Scene {
         WindowGroup {
             TabView {
+                TimelineScreen()
+                    .tabItem { Label("Timeline", systemImage: "chart.bar.xaxis") }
                 NowView()
                     .tabItem { Label("En ce moment", systemImage: "play.tv") }
                 TonightView()
