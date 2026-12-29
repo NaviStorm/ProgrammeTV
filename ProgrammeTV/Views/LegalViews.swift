@@ -21,6 +21,7 @@ struct LegalNoticeView: View {
                 }
                 LabeledContent("Licence", value: "Open source / GPL v3")
                 Link("Code source sur GitHub", destination: Publisher.sourceCode)
+                Text("Application développée à l'aide de Claude, l'assistant IA d'Anthropic.")
             }
             Section("Hébergement") {
                 Text("L'application fonctionne sur votre appareil. L'éditeur n'exploite aucun serveur et n'héberge aucun contenu.")
