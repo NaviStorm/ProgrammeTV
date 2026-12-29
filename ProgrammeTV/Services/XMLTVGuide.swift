@@ -12,7 +12,7 @@ actor XMLTVGuide {
     /// Un nom peut désigner plusieurs chaînes du fichier (« Arte.fr », « Arte.be »).
     private struct Index: Codable {
         /// Absente des fichiers rangés par une ancienne version de l'app, qui sont alors téléchargés à nouveau.
-        var version = 4
+        var version = 5
         var date: Date
         /// Numéros des fichiers de chaînes, par nom simplifié, les chaînes françaises d'abord.
         var channels: [String: [Int]]
@@ -31,7 +31,7 @@ actor XMLTVGuide {
 
     private static func readIndex(in folder: URL) -> Index? {
         let index = try? JSONDecoder().decode(Index.self, from: Data(contentsOf: folder.appending(path: "index.json")))
-        return index?.version == 4 ? index : nil
+        return index?.version == 5 ? index : nil
     }
 
     // MARK: Rapprochement
@@ -134,9 +134,9 @@ actor XMLTVGuide {
         folder.appending(path: "\(id).json")
     }
 
-    // MARK: Films et séries
+    // MARK: Films, séries et documentaires
 
-    /// Les films et les séries sont aussi rangés par jour, pour les lister sans ouvrir chaque chaîne.
+    /// Les films, les séries et les documentaires sont aussi rangés par jour, pour les lister sans ouvrir chaque chaîne.
     private struct FictionEntry: Codable, Sendable {
         let channel: Int
         let entry: XMLTVEntry
@@ -172,7 +172,7 @@ actor XMLTVGuide {
             let selected = Set(channels.map(\.slug)), covered = Set(known.values.map(\.slug))
             let others = playing.filter { selected.contains($0.channel.slug) && !covered.contains($0.channel.slug) }
                 .compactMap { item in item.current.map { (channel: item.channel, broadcast: $0) } }
-                .filter { $0.broadcast.kind == kind.rawValue }
+                .filter { kind.includes($0.broadcast) }
             let live = (found.values.flatMap { $0 } + others).filter { $0.broadcast.isLive(at: now) }
             return live.isEmpty ? [] : [FictionDay(date: today, showings: Showing.group(live))]
         }
@@ -193,7 +193,7 @@ actor XMLTVGuide {
                     return (day, list.compactMap { item in
                         guard let channel = channels[item.channel] else { return nil }
                         let broadcast = Broadcast(item.entry, programSlug: nil)
-                        return broadcast.kind == kind.rawValue ? (channel, broadcast) : nil
+                        return kind.includes(broadcast) ? (channel, broadcast) : nil
                     })
                 }
             }

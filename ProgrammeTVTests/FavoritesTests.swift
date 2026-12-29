@@ -32,4 +32,10 @@ struct FavoritesTests {
         #expect(ParisTime.day(now.addingTimeInterval(3600), now: now) == "Demain")
         #expect(ParisTime.day(now.addingTimeInterval(2 * 86400), now: now) == "Jeudi 31 décembre")
     }
+
+    @Test func opensOnTheChosenView() {
+        #expect(AppTab.allCases.allSatisfy { StartView(rawValue: $0.rawValue)?.tab == $0 })
+        #expect(StartView.documentaries.tab == .fiction && StartView.documentaries.weekKind == .documentary)
+        #expect(StartView.films.title == "Films de la semaine" && StartView.home.weekKind == nil)
+    }
 }

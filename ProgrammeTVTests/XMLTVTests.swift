@@ -31,7 +31,7 @@ struct XMLTVTests {
         ])
         #expect(XMLTVFile.date("20240229120000 +0000") == ParisTime.parse("2024-02-29T12:00:00Z"))
         #expect(XMLTVFile.number(".5.") == nil && XMLTVFile.number("1.0/12.") == "S2E1")
-        #expect(XMLTVFile.kind(["Série documentaire"]) == nil && XMLTVFile.kind(["Série", "Série d'animation"]) == nil)
+        #expect(XMLTVFile.kind(["Série documentaire", "Société"]) == "Documentaire" && XMLTVFile.kind(["Série", "Série d'animation"]) == nil)
     }
 
     @Test func matchesSameTitleAroundTheSameTime() throws {
@@ -102,6 +102,14 @@ struct XMLTVTests {
         #expect(films.flatMap(\.showings).map(\.channel) == [channel])
         #expect(await guide.fictions(.series, span: .week, channels: [channel], playing: [], now: evening).isEmpty)
         #expect(await guide.fictions(.film, span: .week, channels: [], playing: [], now: evening).isEmpty)
+    }
+
+    @Test func skipsVeryShortDocumentaries() {
+        func documentary(_ minutes: Double) -> Broadcast {
+            Broadcast(title: "Terre", category: "Découvertes", start: evening, end: evening.addingTimeInterval(minutes * 60))
+        }
+        #expect(!FictionKind.documentary.includes(documentary(2)) && FictionKind.documentary.includes(documentary(52)))
+        #expect(!FictionKind.film.includes(documentary(90)))
     }
 
     @Test func recognizesSeriesShownInARow() {

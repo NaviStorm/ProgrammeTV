@@ -11,7 +11,7 @@ struct XMLTVEntry: Codable, Hashable, Sendable {
     var category: String?
     /// « S1E10 »
     var number: String?
-    /// « Film » ou « Série », si le fichier le dit clairement.
+    /// « Film », « Série » ou « Documentaire », si le fichier le dit clairement.
     var kind: String?
     var imageURL: URL?
     var year: Int?
@@ -87,7 +87,8 @@ enum XMLTVFile {
 
     static func kind(_ categories: [String]) -> String? {
         let names = categories.map { $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
-        guard !names.contains(where: { $0.contains("document") || $0.contains("jeunesse") }) else { return nil }
+        guard !names.contains(where: { $0.contains("jeunesse") }) else { return nil }
+        if names.contains(where: { $0.contains("document") }) { return "Documentaire" }
         if names.contains(where: { $0.hasPrefix("film") || $0.hasPrefix("telefilm") }) { return "Film" }
         guard !names.contains(where: { $0.contains("anim") }) else { return nil }
         return names.contains { $0.hasPrefix("serie") || $0.hasPrefix("feuilleton") } ? "Série" : nil

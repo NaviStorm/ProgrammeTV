@@ -4,10 +4,6 @@ import SwiftUI
 enum AppTab: String, CaseIterable, Identifiable {
     case home, now, tonight, fiction, channels
 
-    /// Réglage « Ouvrir l'app sur ».
-    static let startKey = "startTab"
-    static var start: AppTab { UserDefaults.standard.string(forKey: startKey).flatMap(AppTab.init) ?? .home }
-
     var id: Self { self }
 
     var title: String {
@@ -40,4 +36,29 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .channels: ChannelsView()
         }
     }
+}
+
+/// Réglage « Ouvrir l'app sur » : un onglet, ou une liste de la semaine.
+enum StartView: String, CaseIterable, Identifiable {
+    // Mêmes noms que les onglets, pour garder un choix déjà enregistré.
+    case home, now, tonight, fiction, films, series, documentaries, channels
+
+    static let key = "startTab"
+    static var current: StartView { UserDefaults.standard.string(forKey: key).flatMap(StartView.init) ?? .home }
+
+    var id: Self { self }
+
+    var tab: AppTab { AppTab(rawValue: rawValue) ?? .fiction }
+
+    /// Genre à montrer pour toute la semaine.
+    var weekKind: FictionKind? {
+        switch self {
+        case .films: .film
+        case .series: .series
+        case .documentaries: .documentary
+        default: nil
+        }
+    }
+
+    var title: String { weekKind.map { "\($0.plural) de la semaine" } ?? tab.title }
 }

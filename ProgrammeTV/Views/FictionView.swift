@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Les films ou les séries, en ce moment et jusqu'au dernier jour connu.
+/// Les films, les séries ou les documentaires, en ce moment et jusqu'au dernier jour connu.
 struct FictionView: View {
     /// Tout ce qui change la liste.
     private struct Query: Equatable {
@@ -10,11 +10,13 @@ struct FictionView: View {
         let version: Int
     }
 
+    static let kindKey = "fictionKind"
+
     @Environment(Favorites.self) private var favorites
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("fictionKind") private var kind = FictionKind.film
+    @AppStorage(Self.kindKey) private var kind = FictionKind.film
     @AppStorage("fictionChannels") private var filter = ChannelFilter.tnt
-    @State private var span = FictionSpan.now
+    @State private var span: FictionSpan = StartView.current.weekKind == nil ? .now : .week
     @State private var state = Loadable<[NowPlaying]>.loading
     @State private var dates: [Date] = []
     @State private var days: [FictionDay]?
@@ -95,7 +97,7 @@ struct FictionView: View {
             NoFavoritesView()
         } else {
             ContentUnavailableView(
-                kind == .film ? "Aucun film" : "Aucune série",
+                kind == .series ? "Aucune série" : "Aucun \(kind.rawValue.lowercased())",
                 systemImage: AppTab.fiction.symbol,
                 description: Text(dates.isEmpty && isUpdating ? "Le guide de la semaine se télécharge…"
                     : dates.isEmpty ? "Le guide de la semaine se télécharge une fois par jour, en Wi-Fi."
@@ -166,11 +168,13 @@ private struct ShowingRow: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// « Autres épisodes à 22:00, 22:50 »
+    /// « Autres épisodes à 22:00, 22:50 », ou « Aussi à » pour un documentaire
     private var others: String? {
         let times = showing.broadcasts.dropFirst().map { ParisTime.hour($0.start) }
         guard !times.isEmpty else { return nil }
         let text = times.prefix(4).joined(separator: ", ")
-        return (times.count == 1 ? "Autre épisode à " : "Autres épisodes à ") + text + (times.count > 4 ? "…" : "")
+        let start = showing.first.kind != FictionKind.series.rawValue ? "Aussi à "
+            : times.count == 1 ? "Autre épisode à " : "Autres épisodes à "
+        return start + text + (times.count > 4 ? "…" : "")
     }
 }

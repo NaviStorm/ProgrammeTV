@@ -52,6 +52,7 @@ extension Broadcast {
     /// Le fichier XML TV Fr, plus explicite, passe devant pour les fictions.
     var kind: String? {
         guard let category else { return complement?.kind }
+        if complement?.kind == FictionKind.documentary.rawValue { return complement?.kind }
         if let kind = complement?.kind, [.fiction, .other].contains(Genre(category)) { return kind }
         let text = category.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
         func has(_ words: String...) -> Bool { words.contains(where: text.contains) }

@@ -4,7 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(TMDBAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(AppTab.startKey) private var startTab = AppTab.home
+    @AppStorage(StartView.key) private var startView = StartView.home
     @State private var key = ""
     @State private var message: String?
     @State private var isChecking = false
@@ -13,8 +13,8 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Ouvrir l'app sur", selection: $startTab) {
-                        ForEach(AppTab.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    Picker("Ouvrir l'app sur", selection: $startView) {
+                        ForEach(StartView.allCases) { Text($0.title).tag($0) }
                     }
                 } header: {
                     Text("Au démarrage")
