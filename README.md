@@ -26,3 +26,11 @@ Chaque utilisateur saisit sa propre clé [TMDB](https://www.themoviedb.org/setti
 ## Source des données
 
 L'API payante du site ne fournit que les audiences : l'application lit donc ses pages publiques. Les textes du site sont protégés ; demander l'accord de l'éditeur (contact@guidetvplus.com) avant toute diffusion publique, par exemple sur l'App Store.
+
+## Licence
+
+Copyright © 2026 Andreu-Ascensio Thierry
+
+Le code de cette application est distribué sous la [licence publique générale GNU, version 3](LICENSE) (GPL-3.0-only), sans aucune garantie.
+
+Cette licence ne couvre que le code. Les programmes, résumés, images, logos et noms de chaînes affichés par l'application appartiennent à leurs propriétaires respectifs.
