@@ -8,7 +8,7 @@ struct ProgramView: View {
     /// Diffusion touchée, affichée telle quelle si le site n'a pas de fiche.
     var broadcast: Broadcast?
     @Environment(TMDBAccount.self) private var account
-    @State private var foundYear: Int?
+    @State private var foundYear: String?
     @State private var state = Loadable<ProgramDetail>.loading
 
     var body: some View {
@@ -79,12 +79,12 @@ struct ProgramView: View {
         .task { await load() }
     }
 
-    /// Pour une série, TMDB ne donne que l'année de la première saison : seuls les films sont complétés.
+    /// Cherche l'année sur TMDB si aucune des deux sources ne la donne.
     private func findYear(_ detail: ProgramDetail) async {
         guard foundYear == nil,
               let reference = ProgramReference(title: title, kind: broadcast?.kind, detail: detail, complement: broadcast?.complement),
-              !reference.isSeries, reference.year == nil else { return }
-        foundYear = await PosterFinder.shared.year(for: reference)
+              reference.year == nil else { return }
+        foundYear = await PosterFinder.shared.year(for: reference, episode: Episode(broadcast?.subtitle))
     }
 
     private func load() async {

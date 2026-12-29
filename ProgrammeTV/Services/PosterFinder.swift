@@ -76,7 +76,17 @@ actor PosterFinder {
 
     func image(for reference: ProgramReference) async -> URL? { await match(reference)?.imageURL }
 
-    func year(for reference: ProgramReference) async -> Int? { await match(reference)?.year }
+    /// « 2015 » pour un film ou un épisode, « depuis 2017 » pour une série dont l'épisode n'est pas trouvé.
+    func year(for reference: ProgramReference, episode: Episode? = nil) async -> String? {
+        guard let match = await match(reference) else { return nil }
+        guard reference.isSeries else { return match.year.map(String.init) }
+        if let season = episode?.season, let number = episode?.episode,
+           let details: EpisodeDetails = try? await get("tv/\(match.id)/season/\(season)/episode/\(number)", ["language": "fr-FR"]),
+           let year = details.airDate.flatMap({ Int($0.prefix(4)) }) {
+            return String(year)
+        }
+        return match.year.map { "depuis \($0)" }
+    }
 
     private func match(_ reference: ProgramReference) async -> Candidate? {
         guard key != nil else {
@@ -147,6 +157,10 @@ actor PosterFinder {
 // MARK: Réponses de TMDB
 
 private struct Validation: Decodable {}
+
+private struct EpisodeDetails: Decodable {
+    let airDate: String?
+}
 
 private struct Page: Decodable {
     let results: [Candidate]

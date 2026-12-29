@@ -39,8 +39,22 @@ struct PosterFinderTests {
         #expect(byDirector?.lastPathComponent == "2.jpg")
         let byActors = await finder.image(for: .init(titles: ["Titre"], isSeries: false, actors: ["A", "B", "E"]))
         #expect(byActors?.lastPathComponent == "1.jpg")
-        #expect(await finder.year(for: .init(titles: ["Titre"], isSeries: false, directors: ["Zoe Deux"])) == 2015)
+        #expect(await finder.year(for: .init(titles: ["Titre"], isSeries: false, directors: ["Zoe Deux"])) == "2015")
         #expect(await finder.year(for: .init(titles: ["Titre"], isSeries: false)) == nil)
+    }
+
+    @Test func datesTheEpisodeOfASeries() async {
+        let finder = PosterFinder(key: "test") { request in
+            switch request.url?.path() {
+            case "/3/search/tv": Data(#"{"results":[{"id":7,"name":"Rox","first_air_date":"2008-01-14"}]}"#.utf8)
+            case "/3/tv/7/season/18/episode/7": Data(#"{"air_date":"2015-10-02"}"#.utf8)
+            default: throw GuideError.server(404)
+            }
+        }
+        let series = ProgramReference(titles: ["Rox"], isSeries: true)
+        #expect(await finder.year(for: series, episode: Episode("Le sourire (S18E7)")) == "2015")
+        #expect(await finder.year(for: series, episode: Episode("Inconnu (S18E99)")) == "depuis 2008")
+        #expect(await finder.year(for: series) == "depuis 2008")
     }
 
     @Test func givesNothingWhenInDoubt() async {

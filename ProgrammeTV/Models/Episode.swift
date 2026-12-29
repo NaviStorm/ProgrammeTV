@@ -4,18 +4,26 @@ import Foundation
 /// ou « (0.38.) », où saison et épisode sont comptés à partir de zéro.
 struct Episode: Equatable {
     var name: String?
+    var season: Int?
+    var episode: Int?
+
     /// « Saison 1, épisode 10 »
-    var number: String?
+    var number: String? {
+        guard let season, let episode else { return nil }
+        return "Saison \(season), épisode \(episode)"
+    }
 
     init?(_ subtitle: String?) {
         guard let subtitle, !subtitle.isEmpty else { return nil }
         if let match = subtitle.firstMatch(of: /\s*\(S(\d+)\s?E(\d+)\)\s*$/) ?? subtitle.firstMatch(of: /\s*\bS(\d+) \((\d+)\/\d+\)\s*$/),
            let season = Int(match.1), let episode = Int(match.2) {
-            number = "Saison \(season), épisode \(episode)"
+            self.season = season
+            self.episode = episode
             name = String(subtitle[..<match.range.lowerBound])
             if name?.isEmpty == true { name = nil }
         } else if let match = subtitle.firstMatch(of: /\s*\((\d+)\.(\d+)\.\d*\)\s*$/), let season = Int(match.1), let episode = Int(match.2) {
-            number = "Saison \(season + 1), épisode \(episode + 1)"
+            self.season = season + 1
+            self.episode = episode + 1
             name = String(subtitle[..<match.range.lowerBound])
             if name?.isEmpty == true { name = nil }
         } else {
@@ -35,10 +43,10 @@ extension Broadcast {
 
     /// Le site range beaucoup de films et de séries sous « Émission » : la grille est plus précise.
     /// `foundYear` vient de TMDB et ne sert que si aucune des deux sources ne donne l'année.
-    func tags(with detail: ProgramDetail, foundYear: Int? = nil) -> [String] {
+    func tags(with detail: ProgramDetail, foundYear: String? = nil) -> [String] {
         var tags = detail.tags
         if tags.first == "Émission", let kind, ["Film", "Série"].contains(kind) { tags[0] = kind }
-        if detail.year == nil, let year = complement?.year ?? foundYear { tags.insert("📅 \(year)", at: min(2, tags.count)) }
+        if detail.year == nil, let year = complement?.year.map(String.init) ?? foundYear { tags.insert("📅 \(year)", at: min(2, tags.count)) }
         return tags
     }
 }
