@@ -99,3 +99,10 @@ struct ProgramDetail: Sendable {
     let credits: [Credit]
     let airings: [Airing]
 }
+
+extension ProgramDetail {
+    /// Année lue dans « 📅 2015 ».
+    var year: Int? {
+        tags.lazy.compactMap { Int($0.filter(\.isNumber)) }.first { (1880...2100).contains($0) }
+    }
+}

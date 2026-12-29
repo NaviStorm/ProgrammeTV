@@ -150,6 +150,8 @@ struct GuideParserTests {
         let film = Broadcast(title: "T", category: "Comédie", summary: "Court.", start: .now, end: .now.addingTimeInterval(5400))
         #expect(film.tags(with: page(nil, ["Émission", "1992"])) == ["Film", "1992"])
         #expect(film.tags(with: page(nil, ["Série"])) == ["Série"])
+        #expect(film.tags(with: page(nil, ["Film", "⏱ 1 h 30", "📅 1992"]), foundYear: 2015) == ["Film", "⏱ 1 h 30", "📅 1992"])
+        #expect(film.tags(with: page(nil, ["Film", "⏱ 1 h 30", "français"]), foundYear: 2015) == ["Film", "⏱ 1 h 30", "📅 2015", "français"])
         #expect(film.summary(with: page("Le texte long.", [])) == "Le texte long.")
 
         let start = "Un éclair aveugle les observateurs, puis un cri retentit"

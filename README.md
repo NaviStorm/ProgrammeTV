@@ -12,7 +12,7 @@ Ouvrir `ProgrammeTV.xcodeproj` dans Xcode, choisir le schéma `ProgrammeTV` et u
 - `ProgrammeTV/Services/GuideParser.swift` : lecture des pages du site ; à revoir si sa présentation change
 - `ProgrammeTV/Services/GuideService.swift` : téléchargement, cache de cinq minutes
 - `ProgrammeTV/Services/XMLTVGuide.swift` : rapproche les grilles du fichier quotidien de [XML TV Fr](https://xmltvfr.fr) (images, saison et épisode, film ou série, année, équipe) ; `XMLTVFile.swift` lit ce fichier
-- `ProgrammeTV/Services/PosterFinder.swift` : image d'un film ou d'une série cherchée sur TMDB quand le site n'en a pas
+- `ProgrammeTV/Services/PosterFinder.swift` : image d'un film ou d'une série, ou année d'un film, cherchée sur TMDB quand les deux sources ne la donnent pas
 - `ProgrammeTV/Views` : écrans ; `HomeView` est l'accueil, `SplitScreen` place liste et fiche côte à côte sur l'iPhone Duo ouvert
 - `ProgrammeTVTests` : tests sur des pages d'exemple inventées
 

@@ -7,6 +7,8 @@ struct ProgramView: View {
     let imageURL: URL?
     /// Diffusion touchée, affichée telle quelle si le site n'a pas de fiche.
     var broadcast: Broadcast?
+    @Environment(TMDBAccount.self) private var account
+    @State private var foundYear: Int?
     @State private var state = Loadable<ProgramDetail>.loading
 
     var body: some View {
@@ -35,10 +37,11 @@ struct ProgramView: View {
                             if let number = episode.number { Text(number).font(.headline) }
                             if let name = episode.name { Text(name).font(.subheadline) }
                         }
-                        Text((broadcast?.tags(with: detail) ?? detail.tags).joined(separator: " · "))
+                        Text((broadcast?.tags(with: detail, foundYear: foundYear) ?? detail.tags).joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
+                    .task(id: account.revision) { await findYear(detail) }
                 }
                 if let summary = broadcast.map({ $0.summary(with: detail) }) ?? detail.summary {
                     Section("Résumé") { Text(summary) }
@@ -76,11 +79,19 @@ struct ProgramView: View {
         .task { await load() }
     }
 
+    /// Pour une série, TMDB ne donne que l'année de la première saison : seuls les films sont complétés.
+    private func findYear(_ detail: ProgramDetail) async {
+        guard foundYear == nil,
+              let reference = ProgramReference(title: title, kind: broadcast?.kind, detail: detail, complement: broadcast?.complement),
+              !reference.isSeries, reference.year == nil else { return }
+        foundYear = await PosterFinder.shared.year(for: reference)
+    }
+
     private func load() async {
         guard let slug else {
             state = .loaded(ProgramDetail(
                 title: title,
-                tags: [broadcast?.category, broadcast?.complement?.year.map(String.init), broadcast.map(ParisTime.range)].compactMap { $0 },
+                tags: [broadcast?.category, broadcast.map(ParisTime.range)].compactMap { $0 },
                 summary: broadcast?.summary, credits: [], airings: []
             ))
             return

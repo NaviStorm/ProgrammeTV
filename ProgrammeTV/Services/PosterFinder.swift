@@ -32,7 +32,7 @@ struct ProgramReference: Hashable, Sendable {
         }
         titles = [title]
         if let other = detail?.title, other != title { titles.append(other) }
-        year = tags.lazy.compactMap { Int($0.filter(\.isNumber)) }.first { (1880...2100).contains($0) } ?? complement?.year
+        year = detail?.year ?? complement?.year
         func names(_ role: String) -> [String] {
             (detail?.credits ?? []).filter { $0.role == role }.flatMap { $0.names.components(separatedBy: ", ") }
         }
@@ -43,7 +43,7 @@ struct ProgramReference: Hashable, Sendable {
     }
 }
 
-/// Cherche sur TMDB l'image d'un film ou d'une série que guidetvplus.com n'illustre pas.
+/// Cherche sur TMDB l'image ou l'année d'un programme quand guidetvplus.com et XML TV Fr ne la donnent pas.
 /// Dans le doute entre plusieurs versions, ne renvoie rien.
 actor PosterFinder {
     typealias Fetch = @Sendable (URLRequest) async throws -> Data
@@ -57,7 +57,7 @@ actor PosterFinder {
     private static let log = Logger(subsystem: "com.tandreuperouges.programmetv", category: "TMDB")
     private var key: String?
     private let fetch: Fetch
-    private var results: [ProgramReference: Task<URL?, Error>] = [:]
+    private var results: [ProgramReference: Task<Candidate?, Error>] = [:]
 
     init(key: String?, fetch: @escaping Fetch) {
         self.key = key
@@ -74,9 +74,13 @@ actor PosterFinder {
         let _: Validation = try await get("authentication", [:], key: key)
     }
 
-    func image(for reference: ProgramReference) async -> URL? {
+    func image(for reference: ProgramReference) async -> URL? { await match(reference)?.imageURL }
+
+    func year(for reference: ProgramReference) async -> Int? { await match(reference)?.year }
+
+    private func match(_ reference: ProgramReference) async -> Candidate? {
         guard key != nil else {
-            Self.log.notice("Pas de clé TMDB : \(reference.titles[0], privacy: .public) reste sans image")
+            Self.log.notice("Pas de clé TMDB : \(reference.titles[0], privacy: .public) n'est pas cherché")
             return nil
         }
         let task = results[reference] ?? Task { try await search(reference) }
@@ -92,7 +96,7 @@ actor PosterFinder {
 
     // MARK: Recherche
 
-    private func search(_ reference: ProgramReference) async throws -> URL? {
+    private func search(_ reference: ProgramReference) async throws -> Candidate? {
         let kind = reference.isSeries ? "tv" : "movie"
         var candidates: [Candidate] = []
         for title in reference.titles where candidates.isEmpty {
@@ -106,10 +110,10 @@ actor PosterFinder {
                 return reference.isSeries ? release > year : abs(release - year) > 1
             }
         }
-        if candidates.count == 1, reference.year != nil { return candidates[0].imageURL }
+        if candidates.count == 1, reference.year != nil { return candidates[0] }
 
         let isVerifiable = !reference.directors.isEmpty || !reference.actors.isEmpty
-        guard isVerifiable else { return candidates.count == 1 ? candidates[0].imageURL : nil }
+        guard isVerifiable else { return candidates.count == 1 ? candidates[0] : nil }
 
         var agreeing: [(candidate: Candidate, both: Bool)] = []
         for candidate in candidates {
@@ -120,7 +124,7 @@ actor PosterFinder {
             if sameDirector || sameActors { agreeing.append((candidate, sameDirector && sameActors)) }
         }
         if agreeing.count > 1 { agreeing.removeAll { !$0.both } }
-        return agreeing.count == 1 ? agreeing[0].candidate.imageURL : nil
+        return agreeing.count == 1 ? agreeing[0].candidate : nil
     }
 
     private func get<Response: Decodable>(_ path: String, _ query: [String: String], key: String? = nil) async throws -> Response {
@@ -148,7 +152,7 @@ private struct Page: Decodable {
     let results: [Candidate]
 }
 
-private struct Candidate: Decodable {
+private struct Candidate: Decodable, Sendable {
     let id: Int
     let title, originalTitle, name, originalName: String?
     let releaseDate, firstAirDate: String?

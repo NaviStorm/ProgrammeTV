@@ -34,8 +34,11 @@ extension Broadcast {
     }
 
     /// Le site range beaucoup de films et de séries sous « Émission » : la grille est plus précise.
-    func tags(with detail: ProgramDetail) -> [String] {
-        guard detail.tags.first == "Émission", let kind, ["Film", "Série"].contains(kind) else { return detail.tags }
-        return [kind] + detail.tags.dropFirst()
+    /// `foundYear` vient de TMDB et ne sert que si aucune des deux sources ne donne l'année.
+    func tags(with detail: ProgramDetail, foundYear: Int? = nil) -> [String] {
+        var tags = detail.tags
+        if tags.first == "Émission", let kind, ["Film", "Série"].contains(kind) { tags[0] = kind }
+        if detail.year == nil, let year = complement?.year ?? foundYear { tags.insert("📅 \(year)", at: min(2, tags.count)) }
+        return tags
     }
 }

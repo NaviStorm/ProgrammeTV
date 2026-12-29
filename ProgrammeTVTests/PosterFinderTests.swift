@@ -39,6 +39,8 @@ struct PosterFinderTests {
         #expect(byDirector?.lastPathComponent == "2.jpg")
         let byActors = await finder.image(for: .init(titles: ["Titre"], isSeries: false, actors: ["A", "B", "E"]))
         #expect(byActors?.lastPathComponent == "1.jpg")
+        #expect(await finder.year(for: .init(titles: ["Titre"], isSeries: false, directors: ["Zoe Deux"])) == 2015)
+        #expect(await finder.year(for: .init(titles: ["Titre"], isSeries: false)) == nil)
     }
 
     @Test func givesNothingWhenInDoubt() async {
