@@ -60,6 +60,11 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Informations") {
+                    NavigationLink("Mentions légales") { LegalNoticeView() }
+                    NavigationLink("Confidentialité") { PrivacyView() }
+                }
+
                 Section("Sources") { SourceFooter() }
             }
             .navigationTitle("Réglages")

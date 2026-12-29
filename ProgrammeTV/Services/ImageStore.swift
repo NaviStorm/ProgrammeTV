@@ -106,7 +106,8 @@ final class ImageStore {
 
     /// Données vides si le serveur n'a pas l'image.
     private nonisolated static func download(_ url: URL) async throws -> Data {
-        let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 20)
+        var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 20)
+        request.httpShouldHandleCookies = false
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 200

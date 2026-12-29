@@ -8,6 +8,9 @@ struct ProgrammeTVApp: App {
 
     init() {
         if let kind = StartView.current.weekKind { UserDefaults.standard.set(kind.rawValue, forKey: FictionView.kindKey) }
+        // Aucun cookie : ceux des serveurs d'images ou de TMDB sont refusés, et les anciens effacés.
+        HTTPCookieStorage.shared.cookieAcceptPolicy = .never
+        HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         // Cache des logos et des vignettes.
         URLCache.shared = URLCache(memoryCapacity: 30_000_000, diskCapacity: 150_000_000)
     }

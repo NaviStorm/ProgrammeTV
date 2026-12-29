@@ -147,6 +147,7 @@ actor PosterFinder {
         components?.queryItems = items
         guard let url = components?.url else { throw GuideError.unreadable }
         var request = URLRequest(url: url, timeoutInterval: 20)
+        request.httpShouldHandleCookies = false
         if isToken { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

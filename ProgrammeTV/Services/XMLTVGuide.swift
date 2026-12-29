@@ -238,6 +238,7 @@ actor XMLTVGuide {
         var request = URLRequest(url: source, timeoutInterval: 60)
         request.allowsExpensiveNetworkAccess = false // Plus de 5 Mo : pas en données mobiles.
         request.allowsConstrainedNetworkAccess = false
+        request.httpShouldHandleCookies = false
         let (archive, response) = try await URLSession.shared.download(for: request)
         defer { try? FileManager.default.removeItem(at: archive) }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }

@@ -14,6 +14,7 @@ Ouvrir `ProgrammeTV.xcodeproj` dans Xcode, choisir le schéma `ProgrammeTV` et u
 - `ProgrammeTV/Services/XMLTVGuide.swift` : rapproche les grilles du fichier quotidien de [XML TV Fr](https://xmltvfr.fr) (images, saison et épisode, film ou série, année, équipe) et donne les jours après demain ; `XMLTVFile.swift` lit ce fichier
 - `ProgrammeTV/Services/ImageStore.swift` et `ScheduleStore.swift` : images et grilles gardées en mémoire et préparées à l'avance, pour un défilement fluide
 - `ProgrammeTV/Views/FictionView.swift` : page Films/Séries/Documentaires, en ce moment et jusqu'à la fin de la semaine ; `Models/AppTab.swift` : onglets et vue d'ouverture
+- `ProgrammeTV/Views/LegalViews.swift` et `PrivacyInfo.xcprivacy` : mentions légales et confidentialité, à tenir à jour si l'app contacte un nouveau service
 - `ProgrammeTV/Services/PosterFinder.swift` : image d'un film ou d'une série, ou son année, cherchées sur TMDB quand les deux sources ne la donnent pas
 - `ProgrammeTV/Views` : écrans ; `HomeView` est l'accueil, `SplitScreen` place liste et fiche côte à côte sur l'iPhone Duo ouvert
 - `ProgrammeTVTests` : tests sur des pages d'exemple inventées

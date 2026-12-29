@@ -36,6 +36,7 @@ actor GuideService {
     init() {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
+        configuration.httpCookieStorage = nil
         session = URLSession(configuration: configuration)
     }
 
