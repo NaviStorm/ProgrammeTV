@@ -24,12 +24,19 @@ struct HomeView: View {
                 let channels = items.map(\.channel).filter(isVisible)
                 VStack(spacing: 0) {
                     moments
+                    if !channels.isEmpty {
+                        Text(channels.count == 1 ? "1 chaîne" : "\(channels.count) chaînes")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal)
+                    }
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 24) {
+                        LazyVStack(alignment: .leading, spacing: 14) {
                             ForEach(channels) { ChannelShelf(channel: $0, moment: moment, token: token) }
                             if !channels.isEmpty { SourceFooter().padding(.horizontal) }
                         }
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 8)
                     }
                     .overlay { if channels.isEmpty { NoFavoritesView() } }
                     .refreshable {
@@ -106,15 +113,16 @@ private struct ChannelShelf: View {
     let token: Int
     @State private var state = Loadable<ChannelSchedule>.loading
     @State private var position = ScrollPosition(idType: Broadcast.ID.self)
-    @ScaledMetric private var cardWidth: CGFloat = 220
+    @ScaledMetric private var cardWidth: CGFloat = 264
+    @ScaledMetric private var cardHeight: CGFloat = 66
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 NavigationLink(value: channel) {
                     HStack(spacing: 10) {
-                        ChannelLogo(channel: channel, width: 44)
-                        Text(channel.name).font(.title3.bold())
+                        ChannelLogo(channel: channel, width: 34)
+                        Text(channel.name).font(.headline)
                         Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
                     }
                     .contentShape(.rect)
@@ -122,7 +130,7 @@ private struct ChannelShelf: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Toute la grille de \(channel.name)")
                 Spacer()
-                FavoriteButton(channel: channel).labelStyle(.iconOnly).imageScale(.large)
+                FavoriteButton(channel: channel).labelStyle(.iconOnly)
             }
             .padding(.horizontal)
 
@@ -145,7 +153,7 @@ private struct ChannelShelf: View {
                 ForEach(0..<3, id: \.self) { _ in
                     RoundedRectangle(cornerRadius: 14)
                         .fill(Color(.secondarySystemBackground))
-                        .frame(width: cardWidth, height: cardWidth * 9 / 16 + 84)
+                        .frame(width: cardWidth, height: cardHeight)
                 }
             }
             .padding(.horizontal)
@@ -168,7 +176,7 @@ private struct ChannelShelf: View {
                         LazyHStack(alignment: .top, spacing: 12) {
                             ForEach(cards) { card in
                                 NavigationLink(value: card) {
-                                    BroadcastCard(broadcast: card, now: context.date, width: cardWidth)
+                                    BroadcastCard(broadcast: card, now: context.date, width: cardWidth, height: cardHeight)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -179,7 +187,7 @@ private struct ChannelShelf: View {
                     .scrollTargetBehavior(.viewAligned)
                     .scrollPosition($position, anchor: .leading)
                     .scrollIndicators(.hidden)
-                    .frame(height: cardWidth * 9 / 16 + 84)
+                    .frame(height: cardHeight)
                 }
             }
         }
@@ -203,38 +211,43 @@ private struct BroadcastCard: View {
     let broadcast: Broadcast
     let now: Date
     let width: CGFloat
+    let height: CGFloat
 
     var body: some View {
         let genre = Genre(broadcast.category)
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 10) {
             ZStack {
                 genre.color.opacity(0.25)
                 Image(systemName: genre.symbol)
-                    .font(.largeTitle)
+                    .font(.title2)
                     .foregroundStyle(genre.color)
                 if let url = broadcast.imageURL {
                     AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
                 }
             }
-            .frame(width: width, height: width * 9 / 16)
+            .frame(width: height * 16 / 9, height: height)
             .overlay(alignment: .bottom) {
                 if let progress = broadcast.progress(at: now) {
                     ProgressView(value: progress)
-                        .padding(8)
+                        .padding(6)
                         .background(.black.opacity(0.45))
                 }
             }
-            .clipShape(.rect(cornerRadius: 14))
+            .clipShape(.rect(cornerRadius: 10))
 
-            Text(timing)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(broadcast.isLive(at: now) ? Color.accentColor : Color.secondary)
-            Text(broadcast.title)
-                .font(.headline)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(timing)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(broadcast.isLive(at: now) ? Color.accentColor : Color.secondary)
+                    .lineLimit(1)
+                Text(broadcast.title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: width, alignment: .topLeading)
+        .frame(width: width, height: height)
         .compositingGroup()
         .opacity((broadcast.end.map { $0 <= now } ?? false) ? 0.55 : 1)
         .contentShape(.rect)
@@ -246,6 +259,6 @@ private struct BroadcastCard: View {
         guard broadcast.isLive(at: now), let end = broadcast.end else { return ParisTime.range(broadcast) }
         let minutes = max(1, Int((end.timeIntervalSince(now) / 60).rounded(.up)))
         let left = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h " + String(format: "%02d", minutes % 60)
-        return "Encore \(left) · jusqu'à \(ParisTime.hour(end))"
+        return "Encore \(left)"
     }
 }
