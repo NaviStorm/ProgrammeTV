@@ -17,7 +17,7 @@ Ouvrir `ProgrammeTV.xcodeproj` dans Xcode, choisir le schéma `ProgrammeTV` et u
 
 ## Clé TMDB
 
-Coller la clé d'API ou le jeton de lecture [TMDB](https://www.themoviedb.org/settings/api) dans `ProgrammeTV/Resources/TMDB.txt`, sans rien d'autre. Git ignore ce fichier ; sans lui, l'application marche, mais sans ces images. TMDB est gratuit pour un usage non commercial et demande d'être cité.
+Chaque utilisateur saisit sa propre clé [TMDB](https://www.themoviedb.org/settings/api) dans l'app (menu de l'accueil, Réglages). Elle est vérifiée, puis gardée dans le trousseau de l'iPhone ; le projet n'en contient aucune. Sans clé, l'application marche, mais sans ces images. TMDB est gratuit pour un usage non commercial et demande d'être cité.
 
 ## Source des données
 

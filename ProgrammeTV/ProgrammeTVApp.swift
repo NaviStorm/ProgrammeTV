@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct ProgrammeTVApp: App {
     @State private var favorites = Favorites()
+    @State private var tmdbAccount = TMDBAccount()
 
     init() {
         // Cache des logos et des vignettes.
@@ -22,6 +23,7 @@ struct ProgrammeTVApp: App {
                     .tabItem { Label("Chaînes", systemImage: "list.bullet") }
             }
             .environment(favorites)
+            .environment(tmdbAccount)
             .compactText()
             .environment(\.locale, Locale(identifier: "fr_FR"))
         }

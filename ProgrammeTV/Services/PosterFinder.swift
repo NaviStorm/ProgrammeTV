@@ -46,20 +46,30 @@ struct ProgramReference: Hashable, Sendable {
 actor PosterFinder {
     typealias Fetch = @Sendable (URLRequest) async throws -> Data
 
-    static let shared = PosterFinder(key: bundledKey()) { request in
+    static let shared = PosterFinder(key: KeychainItem.tmdbKey.read()) { request in
         let (data, response) = try await URLSession.shared.data(for: request)
         if let code = (response as? HTTPURLResponse)?.statusCode, code != 200 { throw GuideError.server(code) }
         return data
     }
 
     private static let log = Logger(subsystem: "com.tandreuperouges.programmetv", category: "TMDB")
-    private let key: String?
+    private var key: String?
     private let fetch: Fetch
     private var results: [ProgramReference: Task<URL?, Error>] = [:]
 
     init(key: String?, fetch: @escaping Fetch) {
         self.key = key
         self.fetch = fetch
+    }
+
+    func use(key: String?) {
+        self.key = key
+        results = [:]
+    }
+
+    /// Demande à TMDB si la clé est valable. Lève `GuideError.server(401)` si elle est refusée.
+    func check(_ key: String) async throws {
+        let _: Validation = try await get("authentication", [:], key: key)
     }
 
     func image(for reference: ProgramReference) async -> URL? {
@@ -111,10 +121,10 @@ actor PosterFinder {
         return agreeing.count == 1 ? agreeing[0].candidate.imageURL : nil
     }
 
-    private func get<Response: Decodable>(_ path: String, _ query: [String: String]) async throws -> Response {
+    private func get<Response: Decodable>(_ path: String, _ query: [String: String], key: String? = nil) async throws -> Response {
         var components = URLComponents(string: "https://api.themoviedb.org/3/\(path)")
         var items = query.map { URLQueryItem(name: $0.key, value: $0.value) }
-        let key = key ?? ""
+        let key = key ?? self.key ?? ""
         // Le site propose une clé courte et un jeton long : les deux conviennent.
         let isToken = key.count > 40
         if !isToken { items.append(URLQueryItem(name: "api_key", value: key)) }
@@ -126,17 +136,11 @@ actor PosterFinder {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return try decoder.decode(Response.self, from: try await fetch(request))
     }
-
-    /// Clé collée dans `Resources/TMDB.txt`, fichier que git ignore.
-    private static func bundledKey() -> String? {
-        guard let url = Bundle.main.url(forResource: "TMDB", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return key.isEmpty || key.contains("COLLER_ICI") ? nil : key
-    }
 }
 
 // MARK: Réponses de TMDB
+
+private struct Validation: Decodable {}
 
 private struct Page: Decodable {
     let results: [Candidate]

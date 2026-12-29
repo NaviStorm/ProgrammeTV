@@ -17,6 +17,9 @@ struct HomeView: View {
     @State private var moment = HomeDay.Moment.now
     /// Change à chaque appui et à chaque retour dans l'app, pour replacer les cartes.
     @State private var token = 0
+    @Environment(TMDBAccount.self) private var tmdbAccount
+    @AppStorage("hidesTMDBInvitation") private var hidesInvitation = false
+    @State private var showsSettings = false
 
     var body: some View {
         SplitScreen {
@@ -33,6 +36,11 @@ struct HomeView: View {
                     }
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
+                            if !tmdbAccount.hasKey, !hidesInvitation {
+                                TMDBInvitation { showsSettings = true } dismiss: {
+                                    withAnimation { hidesInvitation = true }
+                                }
+                            }
                             ForEach(channels) { ChannelShelf(channel: $0, moment: moment, token: token) }
                             if !channels.isEmpty { SourceFooter().padding(.horizontal) }
                         }
@@ -53,10 +61,13 @@ struct HomeView: View {
                         Picker("Chaînes", selection: $filter) {
                             ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
                         }
+                        Divider()
+                        Button("Réglages", systemImage: "gearshape") { showsSettings = true }
                     }
                 }
             }
         }
+        .sheet(isPresented: $showsSettings) { SettingsView() }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await load()

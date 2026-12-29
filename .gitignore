@@ -7,6 +7,3 @@ xcuserdata/
 *.ipa
 *.dSYM.zip
 .swiftpm/
-
-# Clé personnelle TMDB
-ProgrammeTV/Resources/TMDB.txt

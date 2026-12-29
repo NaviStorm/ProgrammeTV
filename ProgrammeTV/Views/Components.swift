@@ -43,6 +43,7 @@ struct ProgramImage<Content: View>: View {
     let request: ImageRequest
     /// Reçoit l'image, ou `nil`, et indique si un chargement est en cours.
     @ViewBuilder let content: (Image?, Bool) -> Content
+    @Environment(TMDBAccount.self) private var account
     @State private var url: URL?
     @State private var source = Source.grid
 
@@ -66,8 +67,10 @@ struct ProgramImage<Content: View>: View {
                 content(nil, false)
             }
         }
-        .task(id: request) {
+        // Relancé aussi quand l'utilisateur ajoute sa clé TMDB.
+        .task(id: account.revision) {
             guard url == nil else { return }
+            if source == .tmdb { source = .page }
             if let gridURL = request.imageURL {
                 url = gridURL
             } else {

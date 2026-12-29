@@ -58,4 +58,21 @@ struct PosterFinderTests {
                                    directors: ["Alan Taylor"], actors: ["A", "B"]))
         #expect(ProgramReference(title: "Jeu", kind: "Jeu", detail: nil) == nil)
     }
+
+    @MainActor @Test func savesOnlyAnAcceptedKey() async throws {
+        let store = KeychainItem(service: "tests.\(UUID().uuidString)")
+        defer { store.delete() }
+        let finder = PosterFinder(key: nil) { request in
+            guard request.url?.query()?.contains("api_key=bonne") == true else { throw GuideError.server(401) }
+            return Data("{\"success\":true}".utf8)
+        }
+        let account = TMDBAccount(finder: finder, store: store)
+        await #expect(throws: TMDBAccount.KeyError.refused) { try await account.save("mauvaise") }
+        #expect(!account.hasKey && store.read() == nil)
+
+        try await account.save(" bonne\n")
+        #expect(account.hasKey && store.read() == "bonne")
+        await account.removeKey()
+        #expect(!account.hasKey && store.read() == nil)
+    }
 }
