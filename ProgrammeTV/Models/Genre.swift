@@ -30,4 +30,16 @@ enum Genre: CaseIterable {
         case .other: .gray
         }
     }
+
+    var symbol: String {
+        switch self {
+        case .fiction: "film"
+        case .sport: "sportscourt"
+        case .youth: "teddybear"
+        case .news: "newspaper"
+        case .entertainment: "music.mic"
+        case .culture: "globe.europe.africa"
+        case .other: "tv"
+        }
+    }
 }

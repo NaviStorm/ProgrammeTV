@@ -11,7 +11,7 @@ Ouvrir `ProgrammeTV.xcodeproj` dans Xcode, choisir le schéma `ProgrammeTV` et u
 - `ProgrammeTV/Models` : chaînes, diffusions, heure de Paris
 - `ProgrammeTV/Services/GuideParser.swift` : lecture des pages du site ; à revoir si sa présentation change
 - `ProgrammeTV/Services/GuideService.swift` : téléchargement, cache de cinq minutes
-- `ProgrammeTV/Views` : écrans
+- `ProgrammeTV/Views` : écrans ; `HomeView` est l'accueil, `SplitScreen` place liste et fiche côte à côte sur l'iPhone Duo ouvert
 - `ProgrammeTVTests` : tests sur des pages d'exemple inventées
 
 ## Source des données

@@ -81,15 +81,10 @@ private struct DayList: View {
         }
     }
 
-    @ViewBuilder
     private func row(_ broadcast: Broadcast, now: Date) -> some View {
-        if let slug = broadcast.programSlug {
-            NavigationLink {
-                ProgramView(slug: slug, title: broadcast.title, imageURL: broadcast.imageURL)
-            } label: {
-                BroadcastRow(broadcast: broadcast, now: now)
-            }
-        } else {
+        NavigationLink {
+            ProgramView(slug: broadcast.programSlug, title: broadcast.title, imageURL: broadcast.imageURL, broadcast: broadcast)
+        } label: {
             BroadcastRow(broadcast: broadcast, now: now)
         }
     }

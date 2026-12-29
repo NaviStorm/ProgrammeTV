@@ -2,9 +2,11 @@ import SwiftUI
 
 /// Fiche d'un programme : résumé, équipe et prochaines diffusions.
 struct ProgramView: View {
-    let slug: String
+    let slug: String?
     let title: String
     let imageURL: URL?
+    /// Diffusion touchée, affichée telle quelle si le site n'a pas de fiche.
+    var broadcast: Broadcast?
     @State private var state = Loadable<ProgramDetail>.loading
 
     var body: some View {
@@ -52,8 +54,10 @@ struct ProgramView: View {
                         }
                     }
                 }
-                Section {
-                    Link("Voir sur guidetvplus.com", destination: GuideParser.baseURL.appending(path: "programmes/\(slug)/"))
+                if let slug {
+                    Section {
+                        Link("Voir sur guidetvplus.com", destination: GuideParser.baseURL.appending(path: "programmes/\(slug)/"))
+                    }
                 }
             }
         }
@@ -63,7 +67,14 @@ struct ProgramView: View {
     }
 
     private func load() async {
-        let slug = slug
+        guard let slug else {
+            state = .loaded(ProgramDetail(
+                title: title,
+                tags: [broadcast?.subtitle, broadcast?.category, broadcast.map(ParisTime.range)].compactMap { $0 },
+                summary: broadcast?.summary, credits: [], airings: []
+            ))
+            return
+        }
         state.update(with: await capture { try await GuideService.shared.program(slug: slug) })
     }
 }

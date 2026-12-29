@@ -7,7 +7,7 @@ struct TonightView: View {
     @State private var state = Loadable<[Evening]>.loading
 
     var body: some View {
-        NavigationStack {
+        SplitScreen {
             LoadableView(state: state, retry: { await load() }) { evenings in
                 let visible = evenings.filter { !onlyFavorites || favorites.contains($0.channel) }
                 List {
@@ -25,7 +25,6 @@ struct TonightView: View {
                 .refreshable { await load(refresh: true) }
             }
             .navigationTitle("Ce soir")
-            .navigationDestination(for: Channel.self) { ChannelView(channel: $0) }
             .toolbar { FavoritesFilter(isOn: $onlyFavorites) }
         }
         .task(id: scenePhase) {

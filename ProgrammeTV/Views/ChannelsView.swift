@@ -6,7 +6,7 @@ struct ChannelsView: View {
     @State private var search = ""
 
     var body: some View {
-        NavigationStack {
+        SplitScreen {
             LoadableView(state: state, retry: load) { items in
                 let channels = items.map(\.channel).filter {
                     search.isEmpty || $0.name.localizedStandardContains(search)
@@ -28,7 +28,6 @@ struct ChannelsView: View {
                 .overlay { if channels.isEmpty { ContentUnavailableView.search(text: search) } }
             }
             .navigationTitle("Chaînes")
-            .navigationDestination(for: Channel.self) { ChannelView(channel: $0) }
             .searchable(text: $search, prompt: "Nom de la chaîne")
         }
         .task { await load() }

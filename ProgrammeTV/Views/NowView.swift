@@ -8,7 +8,7 @@ struct NowView: View {
     @State private var search = ""
 
     var body: some View {
-        NavigationStack {
+        SplitScreen {
             LoadableView(state: state, retry: { await load() }) { items in
                 let visible = filter(items)
                 List {
@@ -30,7 +30,6 @@ struct NowView: View {
                 .refreshable { await load(refresh: true) }
             }
             .navigationTitle("En ce moment")
-            .navigationDestination(for: Channel.self) { ChannelView(channel: $0) }
             .searchable(text: $search, prompt: "Chaîne ou programme")
             .toolbar { FavoritesFilter(isOn: $onlyFavorites) }
         }

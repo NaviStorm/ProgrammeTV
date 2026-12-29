@@ -79,23 +79,18 @@ struct GuideParserTests {
         #expect(detail.airings == [.init(when: "Demain à 21h10", details: "Une")])
     }
 
-    @Test func mergesOverlappingSlices() throws {
+    @Test func picksCardForEachMoment() throws {
         let day = try #require(ParisTime.parse("2026-12-29T00:00:00+01:00"))
-        func show(_ title: String, _ hour: Double) -> Broadcast {
-            Broadcast(title: title, start: day.addingTimeInterval(hour * 3600))
+        func show(_ title: String, _ from: Double, _ to: Double) -> Broadcast {
+            Broadcast(title: title, start: day.addingTimeInterval(from * 3600), end: day.addingTimeInterval(to * 3600))
         }
-        let plain = Channel(slug: "une", name: "Une", number: nil, logoURL: nil)
-        let numbered = Channel(slug: "une", name: "Une", number: 1, logoURL: nil)
-        let grid = DayGrid.merge(
-            slices: [
-                [Evening(channel: plain, broadcasts: [show("Film", 21), show("Débat", 23)])],
-                [Evening(channel: plain, broadcasts: [show("Jeu", 19), show("Film", 21)])],
-            ],
-            extras: [], order: [numbered], dayStart: day
-        )
-        let row = try #require(grid.rows.first)
-        #expect(row.channel.number == 1)
-        #expect(row.broadcasts.map(ParisTime.range) == ["19:00 – 21:00", "21:00 – 23:00", "23:00 – 03:00"])
+        let list = [show("Jeu", 19, 20.9), show("Météo", 20.9, 21), show("Film", 21, 23), show("Nuit", 25, 26)]
+        #expect(HomeDay.cards(list, now: day.addingTimeInterval(22 * 3600)).map(\.title) == ["Jeu", "Film", "Nuit"])
+        // Un programme court reste affiché pendant sa diffusion.
+        #expect(HomeDay.cards(list, now: day.addingTimeInterval(20.95 * 3600)).map(\.title) == ["Jeu", "Météo", "Film", "Nuit"])
+        #expect(HomeDay.target(in: list, at: day.addingTimeInterval(22 * 3600))?.title == "Film")
+        #expect(HomeDay.target(in: list, at: day.addingTimeInterval(24 * 3600))?.title == "Nuit")
+        #expect(HomeDay.target(in: list, at: day.addingTimeInterval(30 * 3600))?.title == "Nuit")
     }
 
     @Test(arguments: [

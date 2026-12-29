@@ -12,8 +12,8 @@ struct ProgrammeTVApp: App {
     var body: some Scene {
         WindowGroup {
             TabView {
-                TimelineScreen()
-                    .tabItem { Label("Aujourd'hui", systemImage: "calendar.day.timeline.left") }
+                HomeView()
+                    .tabItem { Label("Accueil", systemImage: "house") }
                 NowView()
                     .tabItem { Label("En ce moment", systemImage: "play.tv") }
                 TonightView()
