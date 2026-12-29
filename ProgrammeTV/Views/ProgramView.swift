@@ -35,12 +35,12 @@ struct ProgramView: View {
                             if let number = episode.number { Text(number).font(.headline) }
                             if let name = episode.name { Text(name).font(.subheadline) }
                         }
-                        Text(detail.tags.joined(separator: " · "))
+                        Text((broadcast?.tags(with: detail) ?? detail.tags).joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
-                if let summary = detail.summary {
+                if let summary = broadcast.map({ $0.summary(with: detail) }) ?? detail.summary {
                     Section("Résumé") { Text(summary) }
                 }
                 if !detail.credits.isEmpty {

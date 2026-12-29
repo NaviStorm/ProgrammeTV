@@ -135,10 +135,26 @@ struct GuideParserTests {
     @Test(arguments: [
         ("Astronomie (partie 2) (S1E10)", "Astronomie (partie 2)", "Saison 1, épisode 10"), ("(S1E1404)", nil, "Saison 1, épisode 1404"),
         ("La fête (suite) S2 (10/20)", "La fête (suite)", "Saison 2, épisode 10"), ("La danse", "La danse", nil),
+        ("Le sourire (S18 E7)", "Le sourire", "Saison 18, épisode 7"), ("(0.38.)", nil, "Saison 1, épisode 39"),
     ] as [(String, String?, String?)])
     func readsSeasonAndEpisode(subtitle: String, name: String?, number: String?) {
         #expect(Episode(subtitle)?.name == name)
         #expect(Episode(subtitle)?.number == number)
+    }
+
+    @Test func describesTheRightBroadcast() {
+        func page(_ summary: String?, _ tags: [String]) -> ProgramDetail {
+            ProgramDetail(title: "T", tags: tags, summary: summary, credits: [], airings: [])
+        }
+        let film = Broadcast(title: "T", category: "Comédie", summary: "Court.", start: .now, end: .now.addingTimeInterval(5400))
+        #expect(film.tags(with: page(nil, ["Émission", "1992"])) == ["Film", "1992"])
+        #expect(film.tags(with: page(nil, ["Série"])) == ["Série"])
+        #expect(film.summary(with: page("Le texte long.", [])) == "Le texte long.")
+
+        let start = "Un éclair aveugle les observateurs, puis un cri retentit"
+        let episode = Broadcast(title: "T", subtitle: "Nuit (S1E10)", category: "Policier", summary: start + "…", start: .now, end: .now.addingTimeInterval(3300))
+        #expect(episode.summary(with: page("L'histoire d'un autre épisode.", [])) == start + "…")
+        #expect(episode.summary(with: page(start + " dans la nuit.", [])) == start + " dans la nuit.")
     }
 
     @Test func toleratesBrokenPages() {
