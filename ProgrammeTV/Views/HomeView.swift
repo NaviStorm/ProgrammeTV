@@ -113,9 +113,9 @@ private struct ChannelShelf: View {
     let token: Int
     @State private var state = Loadable<ChannelSchedule>.loading
     @State private var position = ScrollPosition(idType: Broadcast.ID.self)
-    @ScaledMetric private var cardWidth: CGFloat = 264
-    @ScaledMetric private var cardHeight: CGFloat = 66
-    @ScaledMetric private var channelWidth: CGFloat = 72
+    @ScaledMetric private var cardWidth: CGFloat = 284
+    @ScaledMetric private var cardHeight: CGFloat = 75
+    @ScaledMetric private var channelWidth: CGFloat = 80
     @Environment(Favorites.self) private var favorites
 
     var body: some View {

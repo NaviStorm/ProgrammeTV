@@ -90,3 +90,14 @@ struct SourceFooter: View {
             .font(.footnote)
     }
 }
+
+extension View {
+    /// Affiche les textes deux crans sous la taille réglée sur l'iPhone.
+    /// Les grandes tailles d'accessibilité sont respectées telles quelles.
+    func compactText() -> some View {
+        transformEnvironment(\.dynamicTypeSize) { size in
+            guard !size.isAccessibilitySize, let index = DynamicTypeSize.allCases.firstIndex(of: size) else { return }
+            size = DynamicTypeSize.allCases[max(0, index - 2)]
+        }
+    }
+}

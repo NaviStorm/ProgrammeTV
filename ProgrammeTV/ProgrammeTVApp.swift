@@ -22,6 +22,7 @@ struct ProgrammeTVApp: App {
                     .tabItem { Label("Chaînes", systemImage: "list.bullet") }
             }
             .environment(favorites)
+            .compactText()
             .environment(\.locale, Locale(identifier: "fr_FR"))
         }
     }
