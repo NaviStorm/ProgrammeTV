@@ -73,7 +73,8 @@ struct ChannelView: View {
 
     private func evenings(_ schedule: ChannelSchedule) -> [GuideDay] {
         guard !days.isEmpty else { return [] }
-        let tonight = GuideDay(date: firstDay, broadcasts: schedule.broadcasts)
+        // La grille peut commencer par un programme de la veille, encore en cours après minuit.
+        let tonight = GuideDay(date: firstDay, broadcasts: schedule.broadcasts.filter { $0.start >= firstDay })
         let all = schedule.broadcasts.isEmpty ? days : [tonight] + days.filter { $0.date > firstDay }
         return all.filter { !$0.evening.isEmpty }
     }

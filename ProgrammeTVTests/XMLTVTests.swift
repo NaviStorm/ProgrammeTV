@@ -50,6 +50,19 @@ struct XMLTVTests {
         #expect(result[3].subtitle == "Autre (S1E2)")
     }
 
+    @Test func fillsTheNightBeforeTheGridStarts() {
+        let midnight = ParisTime.parse("2026-12-30T00:00:00+01:00")!
+        func entry(_ title: String, _ start: Double, _ end: Double) -> XMLTVEntry {
+            XMLTVEntry(start: midnight.addingTimeInterval(start * 60), end: midnight.addingTimeInterval(end * 60), title: title)
+        }
+        let grid = [Broadcast(title: "Matinale", start: midnight.addingTimeInterval(300 * 60))]
+        let entries = [entry("Soirée", -120, -15), entry("Film", -15, 90), entry("Nuit", 90, 305), entry("Matinale", 295, 360), entry("Midi", 720, 780)]
+        let night = XMLTVGuide.night(before: grid, day: midnight.addingTimeInterval(120), in: entries)
+        #expect(night.map(\.title) == ["Film", "Nuit"])
+        #expect(night.last?.end == grid[0].start)
+        #expect(HomeDay.target(in: night + grid, at: midnight.addingTimeInterval(120))?.title == "Film")
+    }
+
     @Test func recognizesChannelNames() {
         #expect(["canal-plus-sport", "Canal+ Sport", "CanalPlusSport"].map(XMLTVGuide.key) == Array(repeating: "canalsport", count: 3))
         #expect(XMLTVGuide.key("cine-frisson") == XMLTVGuide.key("Ciné+ Frisson"))

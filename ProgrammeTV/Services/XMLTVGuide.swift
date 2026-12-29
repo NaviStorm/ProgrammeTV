@@ -31,9 +31,27 @@ actor XMLTVGuide {
 
     // MARK: Rapprochement
 
-    func complete(_ schedule: ChannelSchedule, channel slug: String) -> ChannelSchedule {
+    /// `day` : le jour de la grille, pour ajouter aussi les programmes de la nuit qui manquent au début.
+    func complete(_ schedule: ChannelSchedule, channel slug: String, fillingNightOf day: Date? = nil) -> ChannelSchedule {
         guard let best = best(for: schedule.broadcasts, channel: slug) else { return schedule }
-        return ChannelSchedule(broadcasts: best.broadcasts, upcomingEvenings: schedule.upcomingEvenings)
+        let night = day.map { Self.night(before: best.broadcasts, day: $0, in: load(best.id)) } ?? []
+        return ChannelSchedule(broadcasts: night + best.broadcasts, upcomingEvenings: schedule.upcomingEvenings)
+    }
+
+    /// La grille du site commence souvent vers cinq heures : après minuit, le programme en cours n'y est plus.
+    static func night(before broadcasts: [Broadcast], day: Date, in entries: [XMLTVEntry]) -> [Broadcast] {
+        guard let first = broadcasts.first else { return [] }
+        let midnight = ParisTime.calendar.startOfDay(for: day)
+        let margin: TimeInterval = 15 * 60
+        var seen = Set<Broadcast.ID>()
+        return entries.sorted { $0.start < $1.start }.compactMap { entry in
+            guard let end = entry.end, end > midnight, entry.start < first.start, end <= first.start.addingTimeInterval(margin),
+                  // Le premier programme du site, annoncé quelques minutes plus tôt.
+                  key(entry.title) != key(first.title) || first.start.timeIntervalSince(entry.start) > margin else { return nil }
+            var broadcast = Broadcast(entry, programSlug: nil)
+            broadcast.end = min(end, first.start)
+            return seen.insert(broadcast.id).inserted ? broadcast : nil
+        }
     }
 
     /// Tous les jours connus de la chaîne, à partir d'aujourd'hui. `today` sert à reconnaître la chaîne.

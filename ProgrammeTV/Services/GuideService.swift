@@ -55,7 +55,7 @@ actor GuideService {
     func schedule(channel slug: String, day: Day, refresh: Bool = false) async throws -> ChannelSchedule {
         let suffix = day == .tomorrow ? "demain/" : ""
         let schedule = GuideParser.schedule(try await page("/programme-tv/\(slug)/\(suffix)", refresh: refresh))
-        return await XMLTVGuide.shared.complete(schedule, channel: slug)
+        return await XMLTVGuide.shared.complete(schedule, channel: slug, fillingNightOf: day == .today ? .now : nil)
     }
 
     func program(slug: String) async throws -> ProgramDetail {
