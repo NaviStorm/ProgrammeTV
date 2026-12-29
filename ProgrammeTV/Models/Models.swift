@@ -81,6 +81,35 @@ struct ChannelSchedule: Sendable {
     let upcomingEvenings: [UpcomingEvening]
 }
 
+/// Une journée de la grille d'une chaîne.
+struct GuideDay: Identifiable, Sendable {
+    /// Minuit, heure de Paris.
+    let date: Date
+    let broadcasts: [Broadcast]
+
+    var id: Date { date }
+
+    /// Les programmes de la soirée, sans la météo ni les programmes courts.
+    var evening: [Broadcast] {
+        broadcasts.filter { broadcast in
+            ParisTime.minutesOfDay(broadcast.start) >= 20 * 60 + 30
+                && (broadcast.end.map { $0.timeIntervalSince(broadcast.start) >= 20 * 60 } ?? true)
+        }
+    }
+}
+
+extension Broadcast {
+    /// Programme connu seulement par le fichier XML TV Fr.
+    init(_ entry: XMLTVEntry, programSlug: String?) {
+        self.init(
+            title: entry.title,
+            subtitle: entry.number.map { [entry.subtitle, "(\($0))"].compactMap { $0 }.joined(separator: " ") } ?? entry.subtitle,
+            category: entry.category, summary: entry.summary, start: entry.start, end: entry.end,
+            programSlug: programSlug, complement: entry
+        )
+    }
+}
+
 struct ProgramDetail: Sendable {
     struct Credit: Hashable, Sendable {
         let role: String

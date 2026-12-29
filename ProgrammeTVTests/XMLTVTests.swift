@@ -7,7 +7,7 @@ struct XMLTVTests {
     <?xml version="1.0" encoding="UTF-8"?><tv>
     <channel id="CinePlusTest.fr"><display-name>Ciné+ Test</display-name></channel>
     <programme start="20261229223500 +0100" stop="20261230000500 +0100" channel="CinePlusTest.fr">
-      <title lang="fr">Le Chien &amp; moi</title><credits><director>Ana Roy</director><actor>Zoé Blanc</actor></credits>
+      <title lang="fr">Le Chien &amp; moi</title><desc lang="fr">Un chien arrive.</desc><credits><director>Ana Roy</director><actor>Zoé Blanc</actor></credits>
       <date>1992</date><category lang="fr">Film</category><icon src="http://images.test/chien.jpg" /></programme>
     <programme start="20261230000500 +0100" stop="20261230005500 +0100" channel="CinePlusTest.fr">
       <title>Rox</title><sub-title>Le sourire</sub-title><category>Série policière</category>
@@ -23,9 +23,11 @@ struct XMLTVTests {
 
     @Test func readsPrograms() throws {
         #expect(try entries() == [
-            XMLTVEntry(start: evening, title: "Le Chien & moi", kind: "Film", imageURL: URL(string: "https://images.test/chien.jpg"),
+            XMLTVEntry(start: evening, end: evening.addingTimeInterval(5400), title: "Le Chien & moi", summary: "Un chien arrive.",
+                       category: "Film", kind: "Film", imageURL: URL(string: "https://images.test/chien.jpg"),
                        year: 1992, directors: ["Ana Roy"], actors: ["Zoé Blanc"]),
-            XMLTVEntry(start: evening.addingTimeInterval(5400), title: "Rox", subtitle: "Le sourire", number: "S18E7", kind: "Série"),
+            XMLTVEntry(start: evening.addingTimeInterval(5400), end: evening.addingTimeInterval(8400), title: "Rox", subtitle: "Le sourire",
+                       category: "Série policière", number: "S18E7", kind: "Série"),
         ])
         #expect(XMLTVFile.date("20240229120000 +0000") == ParisTime.parse("2024-02-29T12:00:00Z"))
         #expect(XMLTVFile.number(".5.") == nil && XMLTVFile.number("1.0/12.") == "S2E1")
@@ -53,6 +55,17 @@ struct XMLTVTests {
         #expect(XMLTVGuide.key("cine-frisson") == XMLTVGuide.key("Ciné+ Frisson"))
     }
 
+    @Test func buildsADayFromTheFile() throws {
+        let broadcasts = try entries().map { Broadcast($0, programSlug: nil) }
+        #expect(broadcasts.map(\.kind) == ["Film", "Série"])
+        #expect(broadcasts[0].summary == "Un chien arrive." && broadcasts[1].subtitle == "Le sourire (S18E7)")
+        let weather = Broadcast(title: "Météo", start: evening.addingTimeInterval(-600), end: evening)
+        let day = GuideDay(date: ParisTime.calendar.startOfDay(for: evening), broadcasts: [weather, broadcasts[0]])
+        #expect(day.evening.map(\.title) == ["Le Chien & moi"])
+        #expect(ParisTime.shortDay(evening) == "Mar. 29")
+        #expect(XMLTVFile.category(["Magazine", "Magazine culinaire"]) == "Magazine culinaire" && XMLTVFile.category(["Autre"]) == nil)
+    }
+
     /// Deux chaînes dont les identifiants ne diffèrent que par une majuscule, comme dans le vrai fichier.
     @Test func installsCompressedFile() async throws {
         let archive = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).xz")
@@ -64,6 +77,9 @@ struct XMLTVTests {
         let grid = ChannelSchedule(broadcasts: [Broadcast(title: "Film", start: evening)], upcomingEvenings: [])
         let guide = XMLTVGuide(folder: folder)
         #expect(await guide.complete(grid, channel: "test-1").broadcasts[0].complement != nil)
+        let days = await guide.days(like: grid, channel: "test-1", now: evening)
+        #expect(days.first?.date == ParisTime.calendar.startOfDay(for: evening) && days.first?.broadcasts.first?.title == "Film")
+        #expect(await guide.days(like: grid, channel: "autre", now: evening).isEmpty)
         #expect(await guide.complete(grid, channel: "autre").broadcasts[0].complement == nil)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 3)
     }

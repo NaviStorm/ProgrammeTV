@@ -40,6 +40,13 @@ enum ParisTime {
         }
     }
 
+    /// « Jeu. 31 »
+    static func shortDay(_ date: Date) -> String {
+        let style = Date.FormatStyle(locale: Locale(identifier: "fr_FR"), calendar: calendar, timeZone: timeZone)
+        let weekday = date.formatted(style.weekday(.abbreviated))
+        return "\(weekday.prefix(1).uppercased())\(weekday.dropFirst()) \(calendar.component(.day, from: date))"
+    }
+
     static func range(_ broadcast: Broadcast) -> String {
         guard let end = broadcast.end else { return hour(broadcast.start) }
         return "\(hour(broadcast.start)) – \(hour(end))"

@@ -85,32 +85,10 @@ struct HomeView: View {
     }
 
     private var moments: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(HomeDay.Moment.allCases) { item in
-                    let isSelected = item == moment
-                    Button {
-                        moment = item
-                        token += 1
-                    } label: {
-                        Text(item.rawValue)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(isSelected ? Color(.systemBackground) : Color.primary)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(isSelected ? Color.accentColor : Color(.secondarySystemBackground), in: .capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
+        ChoiceBar(choices: HomeDay.Moment.allCases, selection: moment, title: \.rawValue) { item in
+            moment = item
+            token += 1
         }
-        .scrollIndicators(.hidden)
-        .fixedSize(horizontal: false, vertical: true)
-        // Sur le Duo fermé, les boutons ne passent pas sous la barre latérale.
-        .clipped()
     }
 
     private func visible(_ channels: [Channel]) -> [Channel] {

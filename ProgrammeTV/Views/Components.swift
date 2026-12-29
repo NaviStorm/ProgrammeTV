@@ -199,3 +199,39 @@ extension View {
         }
     }
 }
+
+/// Boutons qui défilent sur une ligne : moments de la journée, jours de la semaine.
+struct ChoiceBar<Choice: Hashable>: View {
+    let choices: [Choice]
+    let selection: Choice
+    let title: (Choice) -> String
+    var spokenTitle: ((Choice) -> String)?
+    let select: (Choice) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(choices, id: \.self) { choice in
+                    let isSelected = choice == selection
+                    Button { select(choice) } label: {
+                        Text(title(choice))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(isSelected ? Color(.systemBackground) : Color.primary)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(isSelected ? Color.accentColor : Color(.secondarySystemBackground), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel((spokenTitle ?? title)(choice))
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .scrollIndicators(.hidden)
+        .fixedSize(horizontal: false, vertical: true)
+        // Sur le Duo fermé, les boutons ne passent pas sous la barre latérale.
+        .clipped()
+    }
+}

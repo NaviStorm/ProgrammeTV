@@ -1,11 +1,14 @@
 import Compression
 import Foundation
 
-/// Un programme du fichier XML TV Fr, réduit à ce qui complète guidetvplus.com.
+/// Un programme du fichier XML TV Fr, réduit à ce que l'app affiche.
 struct XMLTVEntry: Codable, Hashable, Sendable {
     var start: Date
+    var end: Date?
     var title: String
     var subtitle: String?
+    var summary: String?
+    var category: String?
     /// « S1E10 »
     var number: String?
     /// « Film » ou « Série », si le fichier le dit clairement.
@@ -77,6 +80,11 @@ enum XMLTVFile {
         return "S\(season + 1)E\(episode + 1)"
     }
 
+    /// La dernière catégorie est la plus précise : « Magazine », puis « Magazine culinaire ».
+    static func category(_ categories: [String]) -> String? {
+        categories.last { !["Autre", "Programme indéterminé"].contains($0) }.map { $0 == "Serie" ? "Série" : $0 }
+    }
+
     static func kind(_ categories: [String]) -> String? {
         let names = categories.map { $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
         guard !names.contains(where: { $0.contains("document") || $0.contains("jeunesse") }) else { return nil }
@@ -106,13 +114,14 @@ private final class Reader: NSObject, XMLParserDelegate {
             channel = attributes["channel"] ?? ""
             categories = []
             entry = attributes["start"].flatMap(XMLTVFile.date).flatMap { period.contains($0) ? XMLTVEntry(start: $0, title: "") : nil }
+            entry?.end = attributes["stop"].flatMap(XMLTVFile.date)
         case "icon" where entry != nil && entry?.imageURL == nil:
             // iOS refuse les adresses non chiffrées ; ces serveurs répondent aussi en https.
             if var address = attributes["src"] {
                 if address.hasPrefix("http:") { address = "https:" + address.dropFirst(5) }
                 entry?.imageURL = URL(string: address)
             }
-        case "display-name", "title", "sub-title", "category", "date", "director", "actor", "episode-num":
+        case "display-name", "title", "sub-title", "desc", "category", "date", "director", "actor", "episode-num":
             isReading = name == "display-name" || entry != nil
             text = ""
         default: break
@@ -126,6 +135,7 @@ private final class Reader: NSObject, XMLParserDelegate {
     func parser(_: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
         if name == "programme", var entry {
             entry.kind = XMLTVFile.kind(categories)
+            entry.category = XMLTVFile.category(categories)
             if !entry.title.isEmpty { contents.entries[channel, default: []].append(entry) }
             self.entry = nil
         }
@@ -137,6 +147,7 @@ private final class Reader: NSObject, XMLParserDelegate {
         case "display-name": contents.names[channel]?.append(value)
         case "title": if entry?.title.isEmpty == true { entry?.title = value }
         case "sub-title": if entry?.subtitle == nil { entry?.subtitle = value }
+        case "desc": if entry?.summary == nil { entry?.summary = SummaryCleaner.story(in: value) }
         case "category": categories.append(value)
         case "date": entry?.year = Int(value.prefix(4))
         case "director": entry?.directors.append(value)

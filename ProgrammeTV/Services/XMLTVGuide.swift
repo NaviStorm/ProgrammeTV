@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// Complète les grilles de guidetvplus.com avec le fichier de XML TV Fr.
+/// Complète les grilles de guidetvplus.com avec le fichier de XML TV Fr, et donne les jours que le site ne publie pas.
 /// Le fichier est téléchargé au plus une fois par jour, en Wi-Fi, puis rangé chaîne par chaîne sur l'iPhone.
 actor XMLTVGuide {
     static let shared = XMLTVGuide(folder: URL.cachesDirectory.appending(path: "xmltv"))
@@ -11,6 +11,8 @@ actor XMLTVGuide {
 
     /// Un nom peut désigner plusieurs chaînes du fichier (« Arte.fr », « Arte.be »).
     private struct Index: Codable {
+        /// Absente des fichiers rangés par une ancienne version de l'app, qui sont alors téléchargés à nouveau.
+        var version = 2
         var date: Date
         /// Numéros des fichiers de chaînes, par nom simplifié.
         var channels: [String: [Int]]
@@ -30,11 +32,38 @@ actor XMLTVGuide {
     // MARK: Rapprochement
 
     func complete(_ schedule: ChannelSchedule, channel slug: String) -> ChannelSchedule {
-        guard let ids = index?.channels[Self.key(slug)] else { return schedule }
-        let results = ids.map { Self.complete(schedule.broadcasts, with: load($0)) }
-        // Les deux grilles doivent vraiment se ressembler, sinon ce n'est pas la même chaîne.
-        guard let best = results.max(by: { $0.matches < $1.matches }), best.matches * 2 >= schedule.broadcasts.count else { return schedule }
+        guard let best = best(for: schedule.broadcasts, channel: slug) else { return schedule }
         return ChannelSchedule(broadcasts: best.broadcasts, upcomingEvenings: schedule.upcomingEvenings)
+    }
+
+    /// Tous les jours connus de la chaîne, à partir d'aujourd'hui. `today` sert à reconnaître la chaîne.
+    func days(like today: ChannelSchedule, channel slug: String, now: Date = .now) -> [GuideDay] {
+        let id: Int
+        if today.broadcasts.isEmpty {
+            // Rien à comparer : on ne se fie au nom que s'il ne désigne qu'une chaîne.
+            guard let ids = index?.channels[Self.key(slug)], ids.count == 1 else { return [] }
+            id = ids[0]
+        } else {
+            guard let best = best(for: today.broadcasts, channel: slug) else { return [] }
+            id = best.id
+        }
+        // Les fiches du site connues par la grille du jour et les soirées annoncées.
+        let pages = today.broadcasts.map { ($0.title, $0.programSlug) } + today.upcomingEvenings.map { ($0.title, $0.programSlug) }
+        let slugs = Dictionary(pages.compactMap { title, slug in slug.map { (Self.key(title), $0) } }, uniquingKeysWith: { first, _ in first })
+        let start = ParisTime.calendar.startOfDay(for: now)
+        var seen = Set<Broadcast.ID>()
+        let broadcasts = load(id).filter { $0.start >= start }.sorted { $0.start < $1.start }
+            .map { Broadcast($0, programSlug: slugs[Self.key($0.title)]) }
+            .filter { seen.insert($0.id).inserted }
+        return Dictionary(grouping: broadcasts) { ParisTime.calendar.startOfDay(for: $0.start) }
+            .map { GuideDay(date: $0, broadcasts: $1) }.sorted { $0.date < $1.date }
+    }
+
+    /// Les deux grilles doivent vraiment se ressembler, sinon ce n'est pas la même chaîne.
+    private func best(for broadcasts: [Broadcast], channel slug: String) -> (id: Int, broadcasts: [Broadcast])? {
+        let results = (index?.channels[Self.key(slug)] ?? []).map { ($0, Self.complete(broadcasts, with: load($0))) }
+        guard let (id, best) = results.max(by: { $0.1.matches < $1.1.matches }), best.matches * 2 >= broadcasts.count else { return nil }
+        return (id, best.broadcasts)
     }
 
     /// Même titre, à un quart d'heure près.
@@ -134,8 +163,8 @@ actor XMLTVGuide {
         let xml = work.appending(path: "guide.xml")
         try XMLTVFile.decompress(archive, to: xml)
         guard let stream = InputStream(url: xml) else { throw CocoaError(.fileReadUnknown) }
-        // D'hier à dans quatre jours, pour tenir quelques jours sans Wi-Fi.
-        let contents = try XMLTVFile.read(stream, period: now.addingTimeInterval(-36 * 3600)..<now.addingTimeInterval(4 * 86400))
+        // D'hier au dernier jour du fichier, qui couvre un peu plus d'une semaine.
+        let contents = try XMLTVFile.read(stream, period: now.addingTimeInterval(-36 * 3600)..<now.addingTimeInterval(15 * 86400))
 
         let new = work.appending(path: "new")
         try files.createDirectory(at: new, withIntermediateDirectories: true)

@@ -1,53 +1,100 @@
 import SwiftUI
 
-/// Grille d'une chaîne : aujourd'hui, demain, et les soirées de la semaine.
+/// Grille d'une chaîne : ses soirées, puis chaque jour disponible.
+/// Le site publie aujourd'hui et demain ; les jours suivants viennent du fichier XML TV Fr.
 struct ChannelView: View {
-    private enum Page: String, CaseIterable, Identifiable {
-        case today = "Aujourd'hui"
-        case tomorrow = "Demain"
-        case week = "Soirées"
-        var id: Self { self }
+    private enum Page: Hashable {
+        case evenings
+        case day(Date)
     }
 
     let channel: Channel
-    @State private var page = Page.today
+    @State private var firstDay: Date
+    @State private var page: Page
     @State private var today = Loadable<ChannelSchedule>.loading
     @State private var tomorrow = Loadable<ChannelSchedule>.loading
+    @State private var days: [GuideDay] = []
+
+    init(channel: Channel) {
+        self.channel = channel
+        let day = ParisTime.calendar.startOfDay(for: .now)
+        _firstDay = State(initialValue: day)
+        _page = State(initialValue: .day(day))
+    }
+
+    private var secondDay: Date { ParisTime.calendar.date(byAdding: .day, value: 1, to: firstDay) ?? firstDay }
+
+    private var pages: [Page] {
+        [.evenings, .day(firstDay), .day(secondDay)] + days.filter { $0.date > secondDay }.map { .day($0.date) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Période", selection: $page) {
-                ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-
-            LoadableView(state: page == .tomorrow ? tomorrow : today, retry: { await load() }) { schedule in
-                if page == .week {
-                    WeekList(evenings: schedule.upcomingEvenings)
-                } else {
-                    DayList(broadcasts: schedule.broadcasts, scrollsToLive: page == .today)
-                        .id(page)
-                        .refreshable { await load(refresh: true) }
+            ChoiceBar(choices: pages, selection: page, title: { title($0) }, spokenTitle: { title($0, isShort: false) }) { page = $0 }
+            switch page {
+            case .evenings:
+                LoadableView(state: today, retry: { await load() }) { schedule in
+                    EveningsList(days: evenings(schedule), announced: schedule.upcomingEvenings)
                 }
+            case .day(firstDay):
+                LoadableView(state: today, retry: { await load() }) { list($0.broadcasts, date: firstDay) }
+            case .day(secondDay):
+                LoadableView(state: tomorrow, retry: { await load() }) { list($0.broadcasts, date: secondDay) }
+            case .day(let date):
+                list([], date: date)
             }
         }
         .navigationTitle(channel.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { FavoriteButton(channel: channel).labelStyle(.iconOnly) }
         .task(id: page) { await load() }
+        .task {
+            // Au premier lancement, le fichier des jours suivants peut arriver après la page.
+            if await XMLTVGuide.shared.update() { await load() }
+        }
+    }
+
+    private func title(_ page: Page, isShort: Bool = true) -> String {
+        switch page {
+        case .evenings: "Soirées"
+        case .day(let date): isShort && date > secondDay ? ParisTime.shortDay(date) : ParisTime.day(date)
+        }
+    }
+
+    /// La grille du site, ou celle du fichier XML TV Fr si le site n'a rien pour ce jour.
+    private func list(_ broadcasts: [Broadcast], date: Date) -> some View {
+        DayList(
+            broadcasts: broadcasts.isEmpty ? days.first { $0.date == date }?.broadcasts ?? [] : broadcasts,
+            scrollsToLive: date == firstDay
+        )
+        .id(date)
+        .refreshable { await load(refresh: true) }
+    }
+
+    private func evenings(_ schedule: ChannelSchedule) -> [GuideDay] {
+        guard !days.isEmpty else { return [] }
+        let tonight = GuideDay(date: firstDay, broadcasts: schedule.broadcasts)
+        let all = schedule.broadcasts.isEmpty ? days : [tonight] + days.filter { $0.date > firstDay }
+        return all.filter { !$0.evening.isEmpty }
     }
 
     private func load(refresh: Bool = false) async {
         let slug = channel.slug
-        if page == .tomorrow {
+        let day = ParisTime.calendar.startOfDay(for: .now)
+        if day != firstDay {
+            // L'app est restée ouverte après minuit.
+            firstDay = day
+            if case .day(let date) = page, date < day { page = .day(day) }
+        }
+        today.update(with: await capture {
+            try await GuideService.shared.schedule(channel: slug, day: .today, refresh: refresh)
+        })
+        if let schedule = today.value {
+            days = await XMLTVGuide.shared.days(like: schedule, channel: slug)
+        }
+        if page == .day(secondDay) {
             tomorrow.update(with: await capture {
                 try await GuideService.shared.schedule(channel: slug, day: .tomorrow, refresh: refresh)
-            })
-        } else {
-            today.update(with: await capture {
-                try await GuideService.shared.schedule(channel: slug, day: .today, refresh: refresh)
             })
         }
     }
@@ -62,13 +109,14 @@ private struct DayList: View {
             ContentUnavailableView(
                 "Pas de programme",
                 systemImage: "tv.slash",
-                description: Text("guidetvplus.com ne publie pas la grille de cette chaîne pour ce jour.")
+                description: Text("La grille de cette chaîne n'est pas publiée pour ce jour.")
             )
         } else {
             ScrollViewReader { proxy in
                 TimelineView(.everyMinute) { context in
-                    List(broadcasts) { broadcast in
-                        row(broadcast, now: context.date)
+                    List {
+                        ForEach(broadcasts) { BroadcastLink(broadcast: $0, now: context.date) }
+                        SourceFooter().listRowSeparator(.hidden)
                     }
                     .listStyle(.plain)
                 }
@@ -80,8 +128,13 @@ private struct DayList: View {
             }
         }
     }
+}
 
-    private func row(_ broadcast: Broadcast, now: Date) -> some View {
+private struct BroadcastLink: View {
+    let broadcast: Broadcast
+    let now: Date
+
+    var body: some View {
         NavigationLink {
             ProgramView(slug: broadcast.programSlug, title: broadcast.title, imageURL: broadcast.imageURL, broadcast: broadcast)
         } label: {
@@ -129,18 +182,32 @@ private struct BroadcastRow: View {
     }
 }
 
-private struct WeekList: View {
-    let evenings: [UpcomingEvening]
+/// Les soirées, jour par jour. Sans le fichier XML TV Fr, seulement les titres annoncés par le site.
+private struct EveningsList: View {
+    let days: [GuideDay]
+    let announced: [UpcomingEvening]
 
     var body: some View {
-        if evenings.isEmpty {
+        if !days.isEmpty {
+            TimelineView(.everyMinute) { context in
+                List {
+                    ForEach(days) { day in
+                        Section(ParisTime.day(day.date)) {
+                            ForEach(day.evening) { BroadcastLink(broadcast: $0, now: context.date) }
+                        }
+                    }
+                    SourceFooter().listRowSeparator(.hidden)
+                }
+                .listStyle(.plain)
+            }
+        } else if announced.isEmpty {
             ContentUnavailableView(
                 "Pas de soirée annoncée",
                 systemImage: "calendar",
                 description: Text("guidetvplus.com ne publie pas les prochaines soirées de cette chaîne.")
             )
         } else {
-            List(evenings) { evening in
+            List(announced) { evening in
                 if let slug = evening.programSlug {
                     NavigationLink {
                         ProgramView(slug: slug, title: evening.title, imageURL: nil)
