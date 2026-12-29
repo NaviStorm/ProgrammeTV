@@ -98,6 +98,15 @@ struct GuideParserTests {
         #expect(row.broadcasts.map(ParisTime.range) == ["19:00 – 21:00", "21:00 – 23:00", "23:00 – 03:00"])
     }
 
+    @Test(arguments: [
+        ("Science-fiction", Genre.fiction), ("Série policière", .fiction), ("Journal", .news), ("Météo", .news),
+        ("Découvertes", .culture), ("Magazine sportif", .sport), ("Dessin animé", .youth), ("Jeu", .entertainment),
+        ("Art de vivre", .culture), ("Programme indéterminé", .other),
+    ])
+    func sortsCategories(category: String, genre: Genre) {
+        #expect(Genre(category) == genre)
+    }
+
     @Test func toleratesBrokenPages() {
         #expect(GuideParser.nowPlaying("<html><p class=\"x\">Oups & <b").isEmpty)
         #expect(GuideParser.program("") == nil)

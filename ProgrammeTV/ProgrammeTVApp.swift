@@ -13,7 +13,7 @@ struct ProgrammeTVApp: App {
         WindowGroup {
             TabView {
                 TimelineScreen()
-                    .tabItem { Label("Timeline", systemImage: "chart.bar.xaxis") }
+                    .tabItem { Label("Aujourd'hui", systemImage: "calendar.day.timeline.left") }
                 NowView()
                     .tabItem { Label("En ce moment", systemImage: "play.tv") }
                 TonightView()

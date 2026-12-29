@@ -1,41 +1,30 @@
 import SwiftUI
 
-/// Page d'accueil : les chaînes en lignes, les heures en colonnes.
+/// Page d'accueil : la journée de chaque chaîne sur un même axe horaire.
 struct TimelineScreen: View {
     private enum Filter: String, CaseIterable, Identifiable {
         case tnt = "TNT"
         case favorites = "Favoris"
-        case all = "Toutes"
+        case all = "Toutes les chaînes"
         var id: Self { self }
     }
 
-    private enum Period: String, CaseIterable, Identifiable {
-        case now = "Maintenant"
-        case morning = "Matin"
-        case afternoon = "Après-midi"
-        case evening = "Soirée"
-        var id: Self { self }
-
-        /// Heure affichée au bord gauche ; `nil` pour l'heure actuelle.
-        var hour: Double? {
-            switch self {
-            case .now: nil
-            case .morning: 6
-            case .afternoon: 13
-            case .evening: 20.75
-            }
-        }
-    }
+    private static let jumps: [(label: String, hour: Double)] = [
+        ("6 h", 6), ("9 h", 9), ("12 h", 12), ("14 h", 14), ("18 h", 18), ("21 h", 21), ("23 h", 23),
+    ]
 
     @Environment(Favorites.self) private var favorites
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage("timelineFilter") private var filter = Filter.tnt
     @State private var state = Loadable<DayGrid>.loading
-    @State private var period: Period? = .now
     @State private var position = ScrollPosition()
-    @State private var verticalOffset: CGFloat = 0
-    @State private var isRefreshing = false
+    @State private var viewport = Viewport()
+
+    private struct Viewport: Equatable {
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var width: CGFloat = 0
+    }
 
     private struct LoadKey: Equatable {
         let phase: ScenePhase
@@ -45,54 +34,40 @@ struct TimelineScreen: View {
     var body: some View {
         NavigationStack {
             LoadableView(state: state, retry: { await load() }) { grid in
-                // En paysage, la hauteur manque : tout tient sur une ligne au-dessus de la grille.
-                let isShort = verticalSizeClass == .compact
-                VStack(spacing: 0) {
-                    HStack(spacing: 16) {
-                        filterMenu
-                        if isShort { periodBar(grid) } else { Spacer() }
-                    }
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
-                    let rows = visibleRows(grid)
-                    if rows.isEmpty {
-                        NoFavoritesView()
-                    } else {
-                        TimelineView(.everyMinute) { context in
-                            TimelineGrid(dayStart: grid.dayStart, rows: rows, now: context.date, position: $position)
-                        }
-                        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
-                            verticalOffset = offset
-                        }
-                        .onScrollPhaseChange { _, phase in
-                            if phase == .interacting { period = nil }
-                        }
-                        .onAppear { scroll(to: period ?? .now, in: grid) }
-                    }
-                    if !isShort {
-                        periodBar(grid)
-                            .padding(.horizontal)
-                            .padding(.vertical, 8)
+                let rows = visibleRows(grid)
+                if rows.isEmpty {
+                    NoFavoritesView()
+                } else {
+                    TimelineView(.everyMinute) { context in
+                        timeline(grid, rows: rows, now: context.date)
                     }
                 }
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Timeline")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Channel.self) { ChannelView(channel: $0) }
             .navigationDestination(for: Broadcast.self) { broadcast in
                 ProgramView(slug: broadcast.programSlug ?? "", title: broadcast.title, imageURL: broadcast.imageURL)
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Actualiser", systemImage: "arrow.clockwise") {
-                        Task {
-                            isRefreshing = true
-                            await load(refresh: true)
-                            isRefreshing = false
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu("Aller à", systemImage: "clock") {
+                        ForEach(Self.jumps, id: \.hour) { jump in
+                            Button(jump.label) {
+                                scroll(to: jump.hour * 60 * TimelineGrid.pointsPerMinute)
+                            }
                         }
                     }
-                    .disabled(isRefreshing)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Chaînes affichées", systemImage: "line.3.horizontal.decrease") {
+                        Picker("Chaînes affichées", selection: $filter) {
+                            ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        Button("Actualiser", systemImage: "arrow.clockwise") {
+                            Task { await load(refresh: true) }
+                        }
+                    }
                 }
             }
         }
@@ -101,49 +76,42 @@ struct TimelineScreen: View {
         }
     }
 
-    private var filterMenu: some View {
-        Menu {
-            Picker("Chaînes", selection: $filter) {
-                ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+    private func timeline(_ grid: DayGrid, rows: [Evening], now: Date) -> some View {
+        let nowX = TimelineGrid.x(now, from: grid.dayStart)
+        let isNowVisible = viewport.width == 0 || (viewport.x...viewport.x + viewport.width).contains(nowX)
+        return TimelineGrid(dayStart: grid.dayStart, rows: rows, now: now, position: $position)
+            .onScrollGeometryChange(for: Viewport.self) { geometry in
+                Viewport(
+                    x: geometry.contentOffset.x,
+                    y: geometry.contentOffset.y + geometry.contentInsets.top,
+                    width: geometry.containerSize.width
+                )
+            } action: { _, new in
+                viewport = new
             }
-        } label: {
-            HStack(spacing: 8) {
-                Text(filter.rawValue)
-                Image(systemName: "chevron.down").imageScale(.small)
+            .onAppear { position.scrollTo(point: CGPoint(x: max(0, nowX - 60), y: viewport.y)) }
+            .overlay(alignment: .bottomTrailing) {
+                if !isNowVisible {
+                    Button {
+                        scroll(to: nowX - 60)
+                    } label: {
+                        Label("En direct", systemImage: nowX < viewport.x ? "arrow.left" : "arrow.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color(.systemBackground))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .padding()
+                }
             }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color(.systemBackground))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Color.accentColor, in: .capsule)
-        }
-        .accessibilityLabel("Chaînes affichées : \(filter.rawValue)")
     }
 
-    private func periodBar(_ grid: DayGrid) -> some View {
-        HStack(spacing: 0) {
-            ForEach(Period.allCases) { item in
-                let isSelected = item == period
-                Button {
-                    withAnimation { scroll(to: item, in: grid) }
-                    period = item
-                } label: {
-                    Text(item.rawValue)
-                        .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(isSelected ? Color(.systemBackground) : Color.primary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(isSelected ? Color.accentColor : .clear, in: .capsule)
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(2)
-        .background(Color(.systemFill), in: .capsule)
+    private var title: String {
+        guard let day = state.value?.dayStart else { return "Aujourd'hui" }
+        var style = Date.FormatStyle(date: .omitted, time: .omitted, locale: Locale(identifier: "fr_FR"), timeZone: ParisTime.timeZone)
+        style = style.weekday(.wide).day().month(.wide)
+        let text = day.formatted(style)
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
 
     private func visibleRows(_ grid: DayGrid) -> [Evening] {
@@ -154,16 +122,9 @@ struct TimelineScreen: View {
         }
     }
 
-    private func scroll(to period: Period, in grid: DayGrid) {
-        let offset: CGFloat
-        if let hour = period.hour {
-            offset = hour * 60 * TimelineGrid.pointsPerMinute
-        } else {
-            // Laisse voir un peu de ce qui précède la ligne rouge.
-            offset = TimelineGrid.x(.now, from: grid.dayStart) - 100
-        }
-        // La hauteur est redonnée, sinon la liste des chaînes repartirait du haut.
-        position.scrollTo(point: CGPoint(x: max(0, offset), y: max(0, verticalOffset)))
+    /// Change d'heure sans perdre la chaîne affichée.
+    private func scroll(to x: CGFloat) {
+        withAnimation { position.scrollTo(point: CGPoint(x: max(0, x), y: max(0, viewport.y))) }
     }
 
     private func load(refresh: Bool = false) async {
@@ -174,10 +135,10 @@ struct TimelineScreen: View {
     }
 }
 
-/// La grille défile dans les deux sens. Les heures restent en haut (en-tête épinglé)
-/// et les logos à gauche (décalés de la valeur du défilement).
+/// La grille défile dans les deux sens. Les heures restent en haut ; le nom de
+/// chaque chaîne reste à gauche, au-dessus de ses programmes.
 private struct TimelineGrid: View {
-    static let pointsPerMinute: CGFloat = 4
+    static let pointsPerMinute: CGFloat = 3.2
     static let width = CGFloat(DayGrid.duration / 60) * pointsPerMinute
 
     static func x(_ date: Date, from dayStart: Date) -> CGFloat {
@@ -188,51 +149,51 @@ private struct TimelineGrid: View {
     let rows: [Evening]
     let now: Date
     @Binding var position: ScrollPosition
-    @ScaledMetric private var rowHeight: CGFloat = 78
-    @ScaledMetric private var headerHeight: CGFloat = 26
-    private let logoWidth: CGFloat = 64
+    @ScaledMetric private var blockHeight: CGFloat = 62
+    @ScaledMetric private var nameHeight: CGFloat = 34
+    @ScaledMetric private var headerHeight: CGFloat = 32
 
     var body: some View {
         ScrollView([.horizontal, .vertical]) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                 Section {
                     ForEach(rows) { row in
-                        ChannelLane(
-                            row: row, dayStart: dayStart, now: now,
-                            logoWidth: logoWidth, height: rowHeight
-                        )
+                        ChannelLane(row: row, dayStart: dayStart, now: now, nameHeight: nameHeight, blockHeight: blockHeight)
                     }
                 } header: {
                     hours
                 }
             }
-            .frame(width: logoWidth + Self.width)
+            .frame(width: Self.width)
         }
         .scrollPosition($position)
         .scrollIndicators(.hidden)
         .defaultScrollAnchor(.topLeading)
-        // Sans cela, les blocs dépassent à gauche des logos en paysage.
+        // Sans cela, les blocs dépassent à gauche des noms en paysage.
         .clipped()
     }
 
     private var hours: some View {
         ZStack(alignment: .leading) {
-            Color(.systemGroupedBackground)
-            ForEach(0..<Int(DayGrid.duration / 1800), id: \.self) { half in
-                let date = dayStart.addingTimeInterval(Double(half) * 1800)
-                HStack(spacing: 6) {
-                    Rectangle().fill(.quaternary).frame(width: 1)
-                    Text(ParisTime.hour(date))
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                .offset(x: logoWidth + Self.x(date, from: dayStart))
+            Color(.systemBackground)
+            ForEach(0..<Int(DayGrid.duration / 3600), id: \.self) { hour in
+                Text("\(hour % 24) h")
+                    .font(.footnote.weight(.medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .offset(x: CGFloat(hour) * 60 * Self.pointsPerMinute + 4)
             }
-            Color(.systemGroupedBackground)
-                .frame(width: logoWidth)
-                .stickyLeading()
+            // Bulle de l'heure actuelle, à l'aplomb de l'avancement des programmes en cours.
+            Text(ParisTime.hour(now))
+                .font(.footnote.bold().monospacedDigit())
+                .foregroundStyle(Color(.systemBackground))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.primary, in: .capsule)
+                .fixedSize()
+                .frame(width: 0)
+                .offset(x: Self.x(now, from: dayStart))
         }
-        .frame(width: logoWidth + Self.width, height: headerHeight)
+        .frame(width: Self.width, height: headerHeight)
         .accessibilityHidden(true)
     }
 }
@@ -241,48 +202,41 @@ private struct ChannelLane: View {
     let row: Evening
     let dayStart: Date
     let now: Date
-    let logoWidth: CGFloat
-    let height: CGFloat
+    let nameHeight: CGFloat
+    let blockHeight: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            ForEach(row.broadcasts) { broadcast in
-                block(broadcast)
+        VStack(alignment: .leading, spacing: 0) {
+            name
+            ZStack(alignment: .leading) {
+                ForEach(row.broadcasts) { block($0) }
             }
-            ForEach(0..<Int(DayGrid.duration / 3600), id: \.self) { hour in
-                Rectangle()
-                    .fill(.primary.opacity(0.08))
-                    .frame(width: 1)
-                    .offset(x: logoWidth + CGFloat(hour) * 60 * TimelineGrid.pointsPerMinute)
-            }
-            .allowsHitTesting(false)
-            Rectangle()
-                .fill(.red.opacity(0.8))
-                .frame(width: 2)
-                .offset(x: logoWidth + TimelineGrid.x(now, from: dayStart))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            logo.stickyLeading()
+            .frame(width: TimelineGrid.width, height: blockHeight, alignment: .leading)
         }
-        .frame(width: logoWidth + TimelineGrid.width, height: height, alignment: .leading)
+        .padding(.bottom, 10)
         .clipped()
     }
 
-    private var logo: some View {
+    private var name: some View {
         NavigationLink(value: row.channel) {
-            VStack(spacing: 2) {
-                ChannelLogo(channel: row.channel, width: 52)
-                if let number = row.channel.number {
-                    Text("(\(number))").font(.caption2).foregroundStyle(.black.opacity(0.6))
-                }
+            HStack(spacing: 8) {
+                ChannelLogo(channel: row.channel, width: 34)
+                Text(row.channel.name).font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(.tertiary)
             }
-            .frame(width: logoWidth, height: height - 6)
-            .background(.white, in: .rect(cornerRadius: 10))
-            .frame(height: height)
-            .background(Color(.systemGroupedBackground))
+            .padding(.trailing, 8)
+            .frame(height: nameHeight)
+            .background(Color(.systemBackground))
+            .padding(.leading, 12)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(row.channel.name)
+        .accessibilityLabel("Grille de \(row.channel.name)")
+        // Le nom reste au bord gauche pendant le défilement horizontal.
+        .visualEffect { content, proxy in
+            content.offset(x: max(0, -proxy.frame(in: .scrollView).minX))
+        }
     }
 
     @ViewBuilder
@@ -290,60 +244,54 @@ private struct ChannelLane: View {
         let start = max(0, TimelineGrid.x(broadcast.start, from: dayStart))
         let end = min(TimelineGrid.width, TimelineGrid.x(broadcast.end ?? broadcast.start, from: dayStart))
         if end > start {
-            let width = end - start
             Group {
                 if broadcast.programSlug != nil {
-                    NavigationLink(value: broadcast) { blockLabel(broadcast, width: width) }
+                    NavigationLink(value: broadcast) { blockLabel(broadcast, width: end - start) }
                 } else {
-                    NavigationLink(value: row.channel) { blockLabel(broadcast, width: width) }
+                    NavigationLink(value: row.channel) { blockLabel(broadcast, width: end - start) }
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(row.channel.name), \(ParisTime.range(broadcast)), \(broadcast.title)")
-            .offset(x: logoWidth + start)
+            .accessibilityLabel([row.channel.name, ParisTime.range(broadcast), broadcast.title, broadcast.category]
+                .compactMap { $0 }.joined(separator: ", "))
+            .offset(x: start)
         }
     }
 
     private func blockLabel(_ broadcast: Broadcast, width: CGFloat) -> some View {
         let isPast = broadcast.end.map { $0 <= now } ?? false
-        let isLive = broadcast.isLive(at: now)
-        let blockWidth = max(1, width - 3)
-        let logoWidth = logoWidth
+        let color = Genre(broadcast.category).color
+        let blockWidth = max(1, width - 2)
+        let isDark = colorScheme == .dark
         return ZStack(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(isLive ? AnyShapeStyle(Color.accentColor.opacity(0.22)) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)))
+            color.opacity(isPast ? (isDark ? 0.18 : 0.07) : (isDark ? 0.34 : 0.16))
+            // La part déjà diffusée est plus soutenue.
+            if let progress = broadcast.progress(at: now) {
+                color.opacity(isDark ? 0.35 : 0.2).frame(width: blockWidth * progress)
+            }
             // Trop court pour un texte lisible : le bloc reste touchable.
             if blockWidth >= 44 {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(ParisTime.hour(broadcast.start))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(broadcast.title)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(2)
+                    Text([ParisTime.hour(broadcast.start), broadcast.category].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                .padding(.horizontal, 8)
-                .frame(maxWidth: min(blockWidth, 240), alignment: .leading)
+                .padding(.horizontal, 10)
                 .fixedSize(horizontal: false, vertical: true)
-                // Le titre d'un programme déjà commencé reste visible à côté du logo.
+                .opacity(isPast ? 0.6 : 1)
+                // Le titre d'un programme déjà commencé reste visible au bord gauche.
                 .visualEffect { content, proxy in
-                    let hidden = logoWidth - proxy.frame(in: .scrollView).minX
+                    let hidden = -proxy.frame(in: .scrollView).minX
                     return content.offset(x: min(max(0, hidden), max(0, blockWidth - proxy.size.width)))
                 }
             }
         }
-        .frame(width: blockWidth, height: height - 6)
-        .clipShape(.rect(cornerRadius: 10))
-        .opacity(isPast ? 0.5 : 1)
+        .frame(width: blockWidth, height: blockHeight, alignment: .leading)
+        .clipShape(.rect(cornerRadius: 6))
         .contentShape(.rect)
-    }
-}
-
-private extension View {
-    /// Garde la vue au bord gauche pendant le défilement horizontal.
-    func stickyLeading() -> some View {
-        visualEffect { content, proxy in
-            content.offset(x: max(0, -proxy.frame(in: .scrollView).minX))
-        }
     }
 }
