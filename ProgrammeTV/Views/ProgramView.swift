@@ -13,7 +13,7 @@ struct ProgramView: View {
         LoadableView(state: state, retry: load) { detail in
             List {
                 Section {
-                    if let imageURL {
+                    if let imageURL = imageURL ?? detail.imageURL {
                         AsyncImage(url: imageURL) { phase in
                             if let image = phase.image {
                                 image.resizable().scaledToFit()

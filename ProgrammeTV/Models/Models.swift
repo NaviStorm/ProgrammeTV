@@ -91,6 +91,7 @@ struct ProgramDetail: Sendable {
     }
 
     let title: String
+    var imageURL: URL?
     let tags: [String]
     let summary: String?
     let credits: [Credit]

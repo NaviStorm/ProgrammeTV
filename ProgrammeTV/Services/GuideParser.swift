@@ -112,6 +112,7 @@ enum GuideParser {
         }
         return ProgramDetail(
             title: title,
+            imageURL: url(page.first(class: "title-visual")?.first("img")?.attributes["src"]),
             tags: (page.first(class: "title-chips")?.all("li") ?? []).map { $0.text() }.filter { !$0.isEmpty },
             summary: nonEmpty(summary),
             credits: credits,

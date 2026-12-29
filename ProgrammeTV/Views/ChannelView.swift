@@ -114,7 +114,7 @@ private struct BroadcastRow: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Thumbnail(url: broadcast.imageURL)
+                BroadcastImage(broadcast: broadcast) { Thumbnail(url: $0) }
             }
             if let progress = broadcast.progress(at: now) {
                 ProgressView(value: progress).accessibilityLabel("Avancement")

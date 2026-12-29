@@ -23,6 +23,24 @@ struct ChannelLogo: View {
     }
 }
 
+/// Fournit l'image d'une diffusion, cherchée dans la fiche du programme si la grille n'en a pas.
+struct BroadcastImage<Content: View>: View {
+    let broadcast: Broadcast
+    @ViewBuilder let content: (URL?) -> Content
+    @State private var found: URL?
+
+    var body: some View {
+        ZStack { content(broadcast.imageURL ?? found) }
+            .task(id: broadcast.id) {
+                guard broadcast.imageURL == nil, let slug = broadcast.programSlug else { return }
+                // Laisse passer les programmes qui ne font que défiler.
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                found = await GuideService.shared.programImage(slug: slug)
+            }
+    }
+}
+
 /// Vignette d'un programme. Ne prend aucune place si l'image manque.
 struct Thumbnail: View {
     let url: URL?

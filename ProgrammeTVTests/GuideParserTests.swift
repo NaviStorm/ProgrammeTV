@@ -69,11 +69,13 @@ struct GuideParserTests {
 
     @Test func readsProgramPage() throws {
         let detail = try #require(GuideParser.program("""
+        <div class="title-visual"><img src="https://images.test/gala.jpg"></div>
         <h1>Gala</h1><ul class="title-chips"><li>Émission</li><li>2 h</li></ul>
         <section id="resume"><h2>Résumé</h2><p>Un &laquo; gala &raquo;.</p></section>
         <dl class="title-credits"><dt>Avec</dt><dd>A, B</dd></dl>
         <section id="ou-regarder"><li class="guide-row"><strong>Demain à 21h10</strong><small>Une</small></li></section>
         """))
+        #expect(detail.imageURL?.absoluteString == "https://images.test/gala.jpg")
         #expect(detail.summary == "Un « gala ».")
         #expect(detail.credits == [.init(role: "Avec", names: "A, B")])
         #expect(detail.airings == [.init(when: "Demain à 21h10", details: "Une")])
