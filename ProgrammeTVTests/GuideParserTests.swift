@@ -119,6 +119,19 @@ struct GuideParserTests {
         #expect(broadcast.kind == kind)
     }
 
+    @Test func keepsOnlyTheStoryInSummaries() {
+        let story = "Le patron d'un club (fermé) disparaît. Pour le retrouver, Zoé n'a pas le choix : elle doit s'infiltrer."
+        let crew = "Film de télévision, Policier Une série créée par Ana Roy Réalisé par Jean-Luc Petit Scénario : Léa Blanc "
+            + "Une production ABC (Groupe) Avec la participation de France Test "
+        let cast = "Avec : Zoé Martin (Zoé) Pierre-Yves Le Bon (Tom) Évelyne El Garb Klaï (Suzanne) "
+        #expect(SummaryCleaner.story(in: crew + cast + "Avec la participation de : Tom Mars (Gabriel Krem) Saison 3 " + story) == story)
+        #expect(SummaryCleaner.story(in: crew + cast + story) == story)
+        // Dans le doute, rien n'est retiré.
+        for text in [story, crew + story, crew + "Avec : Zoé Martin, Tom Mars " + story, crew + cast, "Zoé enquête. " + cast + story] {
+            #expect(SummaryCleaner.story(in: text) == text)
+        }
+    }
+
     @Test func toleratesBrokenPages() {
         #expect(GuideParser.nowPlaying("<html><p class=\"x\">Oups & <b").isEmpty)
         #expect(GuideParser.program("") == nil)

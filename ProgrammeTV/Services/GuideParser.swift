@@ -76,7 +76,7 @@ enum GuideParser {
                 title: title,
                 subtitle: nonEmpty(item.first(class: "schedule-sub")?.text()),
                 category: nonEmpty(categories.joined(separator: " · ")),
-                summary: nonEmpty(item.first(class: "schedule-desc")?.text()),
+                summary: nonEmpty(item.first(class: "schedule-desc").map { SummaryCleaner.story(in: $0.text()) }),
                 start: start,
                 end: end,
                 imageURL: url(item.first("img", class: "schedule-thumb")?.attributes["src"]),
@@ -114,7 +114,7 @@ enum GuideParser {
             title: title,
             imageURL: url(page.first(class: "title-visual")?.first("img")?.attributes["src"]),
             tags: (page.first(class: "title-chips")?.all("li") ?? []).map { $0.text() }.filter { !$0.isEmpty },
-            summary: nonEmpty(summary),
+            summary: nonEmpty(summary.map(SummaryCleaner.story)),
             credits: credits,
             airings: airings
         )
