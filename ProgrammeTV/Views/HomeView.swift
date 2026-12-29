@@ -20,11 +20,12 @@ struct HomeView: View {
     @Environment(TMDBAccount.self) private var tmdbAccount
     @AppStorage("hidesTMDBInvitation") private var hidesInvitation = false
     @State private var showsSettings = false
+    @State private var showsOrder = false
 
     var body: some View {
         SplitScreen {
             LoadableView(state: state, retry: { await load() }) { items in
-                let channels = items.map(\.channel).filter(isVisible)
+                let channels = visible(items.map(\.channel))
                 VStack(spacing: 0) {
                     moments
                     if !channels.isEmpty {
@@ -56,6 +57,11 @@ struct HomeView: View {
             .navigationTitle(filter.rawValue)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if filter == .favorites {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Ordre des favoris", systemImage: "arrow.up.arrow.down") { showsOrder = true }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Choisir les chaînes", systemImage: "line.3.horizontal.decrease") {
                         Picker("Chaînes", selection: $filter) {
@@ -68,6 +74,7 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showsSettings) { SettingsView() }
+        .sheet(isPresented: $showsOrder) { FavoritesOrderView(channels: state.value?.map(\.channel) ?? []) }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await load()
@@ -106,11 +113,11 @@ struct HomeView: View {
         .clipped()
     }
 
-    private func isVisible(_ channel: Channel) -> Bool {
+    private func visible(_ channels: [Channel]) -> [Channel] {
         switch filter {
-        case .tnt: channel.number != nil
-        case .favorites: favorites.contains(channel)
-        case .all: true
+        case .tnt: channels.filter { $0.number != nil }
+        case .favorites: favorites.select(channels) { $0 }
+        case .all: channels
         }
     }
 

@@ -18,6 +18,8 @@ struct ProgramView: View {
                     ProgramImage(request: broadcast?.imageRequest ?? ImageRequest(imageURL: imageURL, slug: slug, title: title)) { image, isLoading in
                         if let image {
                             image.resizable().scaledToFit()
+                                // Une affiche verticale ne doit pas repousser le titre et l'horaire hors de l'écran.
+                                .frame(maxWidth: .infinity, maxHeight: 280)
                         } else {
                             Rectangle().fill(.quaternary).aspectRatio(16 / 9, contentMode: .fit)
                                 .overlay {
@@ -36,6 +38,14 @@ struct ProgramView: View {
                         if let episode = Episode(broadcast?.subtitle) {
                             if let number = episode.number { Text(number).font(.headline) }
                             if let name = episode.name { Text(name).font(.subheadline) }
+                        }
+                        if let broadcast {
+                            HStack(spacing: 6) {
+                                Image(systemName: "clock").accessibilityHidden(true)
+                                Text("\(ParisTime.day(broadcast.start)), \(ParisTime.range(broadcast))")
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
                         }
                         Text((broadcast?.tags(with: detail, foundYear: foundYear) ?? detail.tags).joined(separator: " · "))
                             .font(.subheadline)
@@ -91,7 +101,7 @@ struct ProgramView: View {
         guard let slug else {
             state = .loaded(ProgramDetail(
                 title: title,
-                tags: [broadcast?.category, broadcast.map(ParisTime.range)].compactMap { $0 },
+                tags: [broadcast?.category].compactMap { $0 },
                 summary: broadcast?.summary, credits: [], airings: []
             ))
             return

@@ -4,6 +4,7 @@ struct ChannelsView: View {
     @Environment(Favorites.self) private var favorites
     @State private var state = Loadable<[NowPlaying]>.loading
     @State private var search = ""
+    @State private var showsOrder = false
 
     var body: some View {
         SplitScreen {
@@ -11,10 +12,18 @@ struct ChannelsView: View {
                 let channels = items.map(\.channel).filter {
                     search.isEmpty || $0.name.localizedStandardContains(search)
                 }
-                let starred = channels.filter(favorites.contains)
+                let starred = favorites.select(channels) { $0 }
                 List {
                     if !starred.isEmpty {
-                        Section("Favoris") { rows(starred) }
+                        Section {
+                            rows(starred)
+                        } header: {
+                            HStack {
+                                Text("Favoris")
+                                Spacer()
+                                Button("Modifier l'ordre") { showsOrder = true }.font(.subheadline)
+                            }
+                        }
                     }
                     let tnt = channels.filter { $0.number != nil && !favorites.contains($0) }
                     if !tnt.isEmpty {
@@ -30,6 +39,7 @@ struct ChannelsView: View {
             .navigationTitle("Chaînes")
             .searchable(text: $search, prompt: "Nom de la chaîne")
         }
+        .sheet(isPresented: $showsOrder) { FavoritesOrderView(channels: state.value?.map(\.channel) ?? []) }
         .task { await load() }
     }
 

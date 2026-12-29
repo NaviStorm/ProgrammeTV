@@ -40,11 +40,10 @@ struct NowView: View {
     }
 
     private func filter(_ items: [NowPlaying]) -> [NowPlaying] {
-        items.filter { item in
-            (!onlyFavorites || favorites.contains(item.channel))
-                && (search.isEmpty
-                    || item.channel.name.localizedStandardContains(search)
-                    || item.current?.title.localizedStandardContains(search) == true)
+        (onlyFavorites ? favorites.select(items, channel: \.channel) : items).filter { item in
+            search.isEmpty
+                || item.channel.name.localizedStandardContains(search)
+                || item.current?.title.localizedStandardContains(search) == true
         }
     }
 

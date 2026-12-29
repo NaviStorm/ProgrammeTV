@@ -26,6 +26,20 @@ enum ParisTime {
         return String(format: "%02d:%02d", minutes / 60, minutes % 60)
     }
 
+    /// « Aujourd'hui », « Demain » ou « Jeudi 31 décembre »
+    static func day(_ date: Date, now: Date = .now) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        switch days {
+        case -1: return "Hier"
+        case 0: return "Aujourd'hui"
+        case 1: return "Demain"
+        default:
+            let style = Date.FormatStyle(locale: Locale(identifier: "fr_FR"), calendar: calendar, timeZone: timeZone)
+            let text = date.formatted(style.weekday(.wide).day().month(.wide))
+            return text.prefix(1).uppercased() + text.dropFirst()
+        }
+    }
+
     static func range(_ broadcast: Broadcast) -> String {
         guard let end = broadcast.end else { return hour(broadcast.start) }
         return "\(hour(broadcast.start)) – \(hour(end))"

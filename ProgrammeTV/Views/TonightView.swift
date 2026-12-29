@@ -9,7 +9,7 @@ struct TonightView: View {
     var body: some View {
         SplitScreen {
             LoadableView(state: state, retry: { await load() }) { evenings in
-                let visible = evenings.filter { !onlyFavorites || favorites.contains($0.channel) }
+                let visible = onlyFavorites ? favorites.select(evenings, channel: \.channel) : evenings
                 List {
                     Section {
                         ForEach(visible) { evening in
