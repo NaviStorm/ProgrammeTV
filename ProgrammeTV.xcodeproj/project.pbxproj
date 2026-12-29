@@ -5,93 +5,118 @@
 	};
 	objectVersion = 77;
 	objects = {
-		A1B2C3D4E5F6000000000001 = {
+
+/* Begin PBXContainerItemProxy section */
+		A1B2C3D4E5F6000000000001 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = A1B2C3D4E5F6000000000002;
+			containerPortal = A1B2C3D4E5F6000000000002 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A1B2C3D4E5F6000000000003;
 			remoteInfo = ProgrammeTV;
 		};
-		A1B2C3D4E5F6000000000004 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ProgrammeTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1B2C3D4E5F6000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ProgrammeTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1B2C3D4E5F6000000000006 = {isa = PBXFileSystemSynchronizedRootGroup; path = ProgrammeTV; sourceTree = "<group>"; };
-		A1B2C3D4E5F6000000000007 = {isa = PBXFileSystemSynchronizedRootGroup; path = ProgrammeTVTests; sourceTree = "<group>"; };
-		A1B2C3D4E5F6000000000008 = {
-			isa = PBXGroup;
-			children = ( A1B2C3D4E5F6000000000006, A1B2C3D4E5F6000000000007, A1B2C3D4E5F6000000000009, );
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A1B2C3D4E5F6000000000004 /* ProgrammeTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ProgrammeTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F6000000000005 /* ProgrammeTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ProgrammeTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A1B2C3D4E5F6000000000006 /* ProgrammeTV */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ProgrammeTV;
 			sourceTree = "<group>";
 		};
-		A1B2C3D4E5F6000000000009 = {
+		A1B2C3D4E5F6000000000007 /* ProgrammeTVTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ProgrammeTVTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A1B2C3D4E5F600000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F600000000000E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A1B2C3D4E5F6000000000008 = {
 			isa = PBXGroup;
-			children = ( A1B2C3D4E5F6000000000004, A1B2C3D4E5F6000000000005, );
+			children = (
+				A1B2C3D4E5F6000000000006 /* ProgrammeTV */,
+				A1B2C3D4E5F6000000000007 /* ProgrammeTVTests */,
+				A1B2C3D4E5F6000000000009 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6000000000009 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6000000000004 /* ProgrammeTV.app */,
+				A1B2C3D4E5F6000000000005 /* ProgrammeTVTests.xctest */,
+			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		A1B2C3D4E5F600000000000A = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = ( );
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		A1B2C3D4E5F600000000000B = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = ( );
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		A1B2C3D4E5F600000000000C = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = ( );
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		A1B2C3D4E5F600000000000D = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = ( );
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		A1B2C3D4E5F600000000000E = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = ( );
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		A1B2C3D4E5F600000000000F = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = ( );
-			runOnlyForDeploymentPostprocessing = 0;
-		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
 		A1B2C3D4E5F6000000000003 /* ProgrammeTV */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A1B2C3D4E5F6000000000010;
-			buildPhases = ( A1B2C3D4E5F600000000000A, A1B2C3D4E5F600000000000B, A1B2C3D4E5F600000000000C, );
-			buildRules = ( );
-			dependencies = (  );
-			fileSystemSynchronizedGroups = ( A1B2C3D4E5F6000000000006, );
+			buildConfigurationList = A1B2C3D4E5F6000000000010 /* Build configuration list for PBXNativeTarget "ProgrammeTV" */;
+			buildPhases = (
+				A1B2C3D4E5F600000000000A /* Sources */,
+				A1B2C3D4E5F600000000000B /* Frameworks */,
+				A1B2C3D4E5F600000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1B2C3D4E5F6000000000006 /* ProgrammeTV */,
+			);
 			name = ProgrammeTV;
 			productName = ProgrammeTV;
-			productReference = A1B2C3D4E5F6000000000004;
+			productReference = A1B2C3D4E5F6000000000004 /* ProgrammeTV.app */;
 			productType = "com.apple.product-type.application";
 		};
 		A1B2C3D4E5F6000000000012 /* ProgrammeTVTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A1B2C3D4E5F6000000000013;
-			buildPhases = ( A1B2C3D4E5F600000000000D, A1B2C3D4E5F600000000000E, A1B2C3D4E5F600000000000F, );
-			buildRules = ( );
-			dependencies = ( A1B2C3D4E5F6000000000011, );
-			fileSystemSynchronizedGroups = ( A1B2C3D4E5F6000000000007, );
+			buildConfigurationList = A1B2C3D4E5F6000000000013 /* Build configuration list for PBXNativeTarget "ProgrammeTVTests" */;
+			buildPhases = (
+				A1B2C3D4E5F600000000000D /* Sources */,
+				A1B2C3D4E5F600000000000E /* Frameworks */,
+				A1B2C3D4E5F600000000000F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1B2C3D4E5F6000000000011 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A1B2C3D4E5F6000000000007 /* ProgrammeTVTests */,
+			);
 			name = ProgrammeTVTests;
 			productName = ProgrammeTVTests;
-			productReference = A1B2C3D4E5F6000000000005;
+			productReference = A1B2C3D4E5F6000000000005 /* ProgrammeTVTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		A1B2C3D4E5F6000000000011 = {
-			isa = PBXTargetDependency;
-			target = A1B2C3D4E5F6000000000003;
-			targetProxy = A1B2C3D4E5F6000000000001;
-		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
 		A1B2C3D4E5F6000000000002 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
@@ -99,38 +124,91 @@
 				LastSwiftUpdateCheck = 2730;
 				LastUpgradeCheck = 2730;
 				TargetAttributes = {
-					A1B2C3D4E5F6000000000012 = { TestTargetID = A1B2C3D4E5F6000000000003; };
+					A1B2C3D4E5F6000000000012 = {
+						TestTargetID = A1B2C3D4E5F6000000000003;
+					};
 				};
 			};
-			buildConfigurationList = A1B2C3D4E5F6000000000014;
+			buildConfigurationList = A1B2C3D4E5F6000000000014 /* Build configuration list for PBXProject "ProgrammeTV" */;
 			developmentRegion = fr;
 			hasScannedForEncodings = 0;
-			knownRegions = ( fr, Base, );
+			knownRegions = (
+				fr,
+				Base,
+			);
 			mainGroup = A1B2C3D4E5F6000000000008;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = A1B2C3D4E5F6000000000009;
+			productRefGroup = A1B2C3D4E5F6000000000009 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = ( A1B2C3D4E5F6000000000003, A1B2C3D4E5F6000000000012, );
+			targets = (
+				A1B2C3D4E5F6000000000003 /* ProgrammeTV */,
+				A1B2C3D4E5F6000000000012 /* ProgrammeTVTests */,
+			);
 		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A1B2C3D4E5F600000000000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F600000000000F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A1B2C3D4E5F600000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F600000000000D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1B2C3D4E5F6000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4E5F6000000000003 /* ProgrammeTV */;
+			targetProxy = A1B2C3D4E5F6000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
 		A1B2C3D4E5F6000000000015 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 6.0;
-				DEBUG_INFORMATION_FORMAT = dwarf;
-				ENABLE_TESTABILITY = YES;
-				GCC_OPTIMIZATION_LEVEL = 0;
 				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -140,14 +218,14 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				SDKROOT = iphoneos;
-				SWIFT_VERSION = 6.0;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -155,22 +233,25 @@
 		A1B2C3D4E5F6000000000017 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = RTMWCLXVLL;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Programme TV";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tandreuperouges.programmetv;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -178,22 +259,25 @@
 		A1B2C3D4E5F6000000000018 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = RTMWCLXVLL;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Programme TV";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tandreuperouges.programmetv;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
@@ -201,14 +285,14 @@
 		A1B2C3D4E5F6000000000019 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = RTMWCLXVLL;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				BUNDLE_LOADER = "$(TEST_HOST)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.tandreuperouges.programmetv.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ProgrammeTV.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ProgrammeTV";
 			};
@@ -217,37 +301,50 @@
 		A1B2C3D4E5F600000000001A /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = RTMWCLXVLL;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				BUNDLE_LOADER = "$(TEST_HOST)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.tandreuperouges.programmetv.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ProgrammeTV.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ProgrammeTV";
 			};
 			name = Release;
 		};
-		A1B2C3D4E5F6000000000014 = {
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A1B2C3D4E5F6000000000010 /* Build configuration list for PBXNativeTarget "ProgrammeTV" */ = {
 			isa = XCConfigurationList;
-			buildConfigurations = ( A1B2C3D4E5F6000000000015, A1B2C3D4E5F6000000000016, );
+			buildConfigurations = (
+				A1B2C3D4E5F6000000000017 /* Debug */,
+				A1B2C3D4E5F6000000000018 /* Release */,
+			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A1B2C3D4E5F6000000000010 = {
+		A1B2C3D4E5F6000000000013 /* Build configuration list for PBXNativeTarget "ProgrammeTVTests" */ = {
 			isa = XCConfigurationList;
-			buildConfigurations = ( A1B2C3D4E5F6000000000017, A1B2C3D4E5F6000000000018, );
+			buildConfigurations = (
+				A1B2C3D4E5F6000000000019 /* Debug */,
+				A1B2C3D4E5F600000000001A /* Release */,
+			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A1B2C3D4E5F6000000000013 = {
+		A1B2C3D4E5F6000000000014 /* Build configuration list for PBXProject "ProgrammeTV" */ = {
 			isa = XCConfigurationList;
-			buildConfigurations = ( A1B2C3D4E5F6000000000019, A1B2C3D4E5F600000000001A, );
+			buildConfigurations = (
+				A1B2C3D4E5F6000000000015 /* Debug */,
+				A1B2C3D4E5F6000000000016 /* Release */,
+			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+/* End XCConfigurationList section */
 	};
 	rootObject = A1B2C3D4E5F6000000000002 /* Project object */;
 }
