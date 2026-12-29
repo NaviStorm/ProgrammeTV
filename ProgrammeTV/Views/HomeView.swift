@@ -233,6 +233,18 @@ private struct BroadcastCard: View {
                         .background(.black.opacity(0.45))
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if let kind = broadcast.kind {
+                    Text(kind)
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.black.opacity(0.7), in: .capsule)
+                        .padding(5)
+                }
+            }
             .clipShape(.rect(cornerRadius: 10))
 
             VStack(alignment: .leading, spacing: 2) {

@@ -102,6 +102,21 @@ struct GuideParserTests {
         #expect(Genre(category) == genre)
     }
 
+    @Test(arguments: [
+        ("Science-fiction", nil, 155, "Film"), ("Policier", "Hors la loi", 50, "Série"), ("Drame", nil, 30, "Série"),
+        ("Policier", "Épisode long", 95, "Série"), ("Animation", nil, 90, "Film"), ("Jeunesse", nil, 25, "Jeunesse"),
+        ("Divertissement", nil, 135, "Émission"), ("Téléréalité", nil, 60, "Émission"), ("Jeu", nil, 50, "Jeu"),
+        ("Documentaire de société", nil, 90, "Documentaire"), ("Magazine de services", nil, 90, "Magazine"),
+        ("Information", nil, 60, "Info"), ("Film d'aventures", nil, 60, "Film"), ("Sciences et technique", nil, 50, "Documentaire"),
+        ("Culture", nil, 70, "Documentaire"), ("Culture", nil, 15, "Magazine"),
+        ("Programme indéterminé", nil, 60, nil), (nil, nil, 60, nil),
+    ] as [(String?, String?, Double, String?)])
+    func namesKinds(category: String?, subtitle: String?, minutes: Double, kind: String?) {
+        let broadcast = Broadcast(title: "Titre", subtitle: subtitle, category: category,
+                                  start: .now, end: .now.addingTimeInterval(minutes * 60))
+        #expect(broadcast.kind == kind)
+    }
+
     @Test func toleratesBrokenPages() {
         #expect(GuideParser.nowPlaying("<html><p class=\"x\">Oups & <b").isEmpty)
         #expect(GuideParser.program("") == nil)

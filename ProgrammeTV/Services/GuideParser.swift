@@ -59,7 +59,7 @@ enum GuideParser {
         let broadcasts = page.all("li", class: "schedule-item").compactMap { item -> Broadcast? in
             guard let start = times(item).first,
                   let titleNode = item.first(class: "schedule-title") else { return nil }
-            let title = titleNode.text(excluding: ["live-badge", "age-badge"])
+            let title = titleNode.text(excluding: ["live-badge", "age-badge", "badge-pick"])
             guard !title.isEmpty else { return nil }
 
             // « Science-fiction · 155 min »
@@ -142,7 +142,7 @@ enum GuideParser {
             ? [timeNode.attributes["datetime"].flatMap(ParisTime.parse)].compactMap { $0 }
             : times(timeNode)
         guard let start = dates.first else { return nil }
-        let title = titleNode.text(excluding: ["onair-sub", "onair-time", "age-badge"])
+        let title = titleNode.text(excluding: ["onair-sub", "onair-time", "age-badge", "badge-pick"])
         guard !title.isEmpty else { return nil }
 
         // « — Épisode », « · Catégorie » ou « — Épisode · Catégorie »
