@@ -4,6 +4,7 @@ import SwiftUI
 enum Publisher {
     static let name = "Andreu-Ascensio Thierry"
     static let email = "app@perouges.eu"
+    static let sourceCode = URL(string: "https://github.com/NaviStorm/ProgrammeTV")!
 }
 
 struct LegalNoticeView: View {
@@ -18,6 +19,8 @@ struct LegalNoticeView: View {
                 if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                     LabeledContent("Version", value: version)
                 }
+                LabeledContent("Licence", value: "Open source / GPL v3")
+                Link("Code source sur GitHub", destination: Publisher.sourceCode)
             }
             Section("Hébergement") {
                 Text("L'application fonctionne sur votre appareil. L'éditeur n'exploite aucun serveur et n'héberge aucun contenu.")
