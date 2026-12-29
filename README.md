@@ -1,0 +1,19 @@
+# Programme TV
+
+Application iPhone (Swift, SwiftUI, iOS 17 et plus) qui affiche les programmes de [guidetvplus.com](https://guidetvplus.com).
+
+## Ouvrir et compiler
+
+Ouvrir `ProgrammeTV.xcodeproj` dans Xcode, choisir le schéma `ProgrammeTV` et un iPhone, puis ⌘R. Les tests se lancent avec ⌘U. Aucune dépendance externe.
+
+## Organisation
+
+- `ProgrammeTV/Models` : chaînes, diffusions, heure de Paris
+- `ProgrammeTV/Services/GuideParser.swift` : lecture des pages du site ; à revoir si sa présentation change
+- `ProgrammeTV/Services/GuideService.swift` : téléchargement, cache de cinq minutes
+- `ProgrammeTV/Views` : écrans
+- `ProgrammeTVTests` : tests sur des pages d'exemple inventées
+
+## Source des données
+
+L'API payante du site ne fournit que les audiences : l'application lit donc ses pages publiques. Les textes du site sont protégés ; demander l'accord de l'éditeur (contact@guidetvplus.com) avant toute diffusion publique, par exemple sur l'App Store.

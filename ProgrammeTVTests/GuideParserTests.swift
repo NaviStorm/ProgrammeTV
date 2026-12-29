@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+@testable import ProgrammeTV
+
+/// Pages d'exemple inventées, qui reprennent la structure de guidetvplus.com.
+struct GuideParserTests {
+    @Test func readsFullAndCompactCards() throws {
+        let items = GuideParser.nowPlaying("""
+        <ul class="onair-grid">
+        <li class="onair-card"><a class="onair-channel" href="/programme-tv/une/"><span class="channel-logo"><img src="/logo.webp" alt="Une"></span>
+        <span class="onair-channel-name"><span class="channel-num">1</span> Une</span></a>
+        <span class="onair-thumb"><img src="https://example.com/a.jpg"></span>
+        <div class="onair-body"><p class="onair-time"><time datetime="2026-12-29T21:10:00+01:00">21:10</time> – <time datetime="2026-12-29T23:45:00+01:00">23:45</time> · <span class="onair-cat">Jeu</span></p>
+        <p class="onair-title"><a href="/programmes/le-jeu/">Le jeu de l&apos;&eacute;té</a> <span class="onair-sub">— La finale</span></p>
+        <p class="onair-next">Ensuite <time datetime="2026-12-29T23:45:00+01:00">23:45</time> · Le film</p></div></li>
+        <li class="onair-card onair-compact"><a class="onair-channel" href="/programme-tv/deux/"><span class="onair-channel-name">Deux</span></a>
+        <div class="onair-body"><p class="onair-title"><time class="onair-time" datetime="2026-12-29T21:40:00+01:00">21:40</time> Horizon <span class="onair-sub">— Partie 2 · Documentaire</span></p></div></li>
+        <li class="onair-card onair-compact"><a class="onair-channel" href="/programme-tv/trois/"><span class="onair-channel-name">Trois</span></a>
+        <div class="onair-body"><p class="onair-title muted">Programme non disponible</p></div></li>
+        </ul>
+        """)
+        try #require(items.count == 3)
+
+        #expect(items[0].channel == Channel(slug: "une", name: "Une", number: 1, logoURL: URL(string: "https://guidetvplus.com/logo.webp")))
+        let first = try #require(items[0].current)
+        #expect(first.title == "Le jeu de l'été")
+        #expect(first.subtitle == "La finale")
+        #expect(first.category == "Jeu")
+        #expect(first.programSlug == "le-jeu")
+        #expect(ParisTime.range(first) == "21:10 – 23:45")
+        #expect(items[0].nextTitle == "Le film")
+
+        let second = try #require(items[1].current)
+        #expect(second.title == "Horizon")
+        #expect(second.subtitle == "Partie 2")
+        #expect(second.category == "Documentaire")
+        #expect(second.end == nil)
+
+        #expect(items[2].current == nil)
+    }
+
+    @Test func picksTheMainEveningProgram() throws {
+        func cell(_ time: String, _ title: String) -> String {
+            "<li class=\"tv-cell\"><time datetime=\"\(time)+01:00\"></time><span>\(title)</span><small>Genre</small></li>"
+        }
+        let evenings = GuideParser.evenings("""
+        <section class="tv-col"><h2 class="tv-col-head"><a href="/programme-tv/une/"><img src="/l.webp"><span>Une</span></a></h2><ol>
+        \(cell("2026-12-29T20:55:00", "Météo"))\(cell("2026-12-29T21:10:00", "Grand film"))
+        \(cell("2026-12-29T23:45:00", "Débat"))\(cell("2026-12-30T03:00:00", "Nuit"))</ol></section>
+        """)
+        #expect(evenings.first?.main?.title == "Grand film")
+        #expect(evenings.first?.main.map(ParisTime.range) == "21:10 – 23:45")
+    }
+
+    @Test func readsChannelDayInOrder() throws {
+        let schedule = GuideParser.schedule("""
+        <li class="schedule-item"><time class="schedule-time" datetime="2026-12-30T02:00:00+01:00">02:00</time><p class="schedule-title">Nuit</p></li>
+        <li class="schedule-item is-live"><time class="schedule-time" datetime="2026-12-29T21:10:00+01:00">21:10</time>
+        <p class="schedule-title">Film <span class="live-badge">En direct</span></p><p class="schedule-meta">Comédie · 95 min</p><p class="schedule-desc">Résumé</p></li>
+        <section id="semaine"><ul><li><strong>Jeudi 31 décembre 2026, 21h10</strong> : <a href="/programmes/gala/">Gala</a> (divertissement)</li></ul></section>
+        """)
+        #expect(schedule.broadcasts.map(\.title) == ["Film", "Nuit"])
+        #expect(ParisTime.range(schedule.broadcasts[0]) == "21:10 – 22:45")
+        #expect(schedule.broadcasts[0].category == "Comédie")
+        #expect(schedule.upcomingEvenings == [
+            UpcomingEvening(when: "Jeudi 31 décembre 2026, 21h10", title: "Gala (divertissement)", programSlug: "gala"),
+        ])
+    }
+
+    @Test func readsProgramPage() throws {
+        let detail = try #require(GuideParser.program("""
+        <h1>Gala</h1><ul class="title-chips"><li>Émission</li><li>2 h</li></ul>
+        <section id="resume"><h2>Résumé</h2><p>Un &laquo; gala &raquo;.</p></section>
+        <dl class="title-credits"><dt>Avec</dt><dd>A, B</dd></dl>
+        <section id="ou-regarder"><li class="guide-row"><strong>Demain à 21h10</strong><small>Une</small></li></section>
+        """))
+        #expect(detail.summary == "Un « gala ».")
+        #expect(detail.credits == [.init(role: "Avec", names: "A, B")])
+        #expect(detail.airings == [.init(when: "Demain à 21h10", details: "Une")])
+    }
+
+    @Test func toleratesBrokenPages() {
+        #expect(GuideParser.nowPlaying("<html><p class=\"x\">Oups & <b").isEmpty)
+        #expect(GuideParser.program("") == nil)
+    }
+}

@@ -1,0 +1,69 @@
+import SwiftUI
+
+/// Fiche d'un programme : résumé, équipe et prochaines diffusions.
+struct ProgramView: View {
+    let slug: String
+    let title: String
+    let imageURL: URL?
+    @State private var state = Loadable<ProgramDetail>.loading
+
+    var body: some View {
+        LoadableView(state: state, retry: load) { detail in
+            List {
+                Section {
+                    if let imageURL {
+                        AsyncImage(url: imageURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFit()
+                            } else {
+                                Rectangle().fill(.quaternary).aspectRatio(16 / 9, contentMode: .fit)
+                            }
+                        }
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(detail.title).font(.title2.bold())
+                        Text(detail.tags.joined(separator: " · "))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if let summary = detail.summary {
+                    Section("Résumé") { Text(summary) }
+                }
+                if !detail.credits.isEmpty {
+                    Section("Casting et équipe") {
+                        ForEach(detail.credits, id: \.self) { credit in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(credit.role).font(.caption).foregroundStyle(.secondary)
+                                Text(credit.names)
+                            }
+                        }
+                    }
+                }
+                if !detail.airings.isEmpty {
+                    Section("Prochaines diffusions") {
+                        ForEach(Array(detail.airings.enumerated()), id: \.offset) { _, airing in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(airing.when)
+                                Text(airing.details).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Link("Voir sur guidetvplus.com", destination: GuideParser.baseURL.appending(path: "programmes/\(slug)/"))
+                }
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+    }
+
+    private func load() async {
+        let slug = slug
+        state.update(with: await capture { try await GuideService.shared.program(slug: slug) })
+    }
+}
