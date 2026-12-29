@@ -120,12 +120,22 @@ private struct DayList: View {
                     }
                     .listStyle(.plain)
                 }
+                .task { await prepareImages() }
                 .onAppear {
                     if scrollsToLive, let live = broadcasts.first(where: { $0.isLive(at: .now) }) {
                         proxy.scrollTo(live.id, anchor: .top)
                     }
                 }
             }
+        }
+    }
+
+    /// Prépare les vignettes de la suite de la journée, sans interroger les fiches du site.
+    private func prepareImages() async {
+        let coming = scrollsToLive ? Array(broadcasts.drop { ($0.end ?? $0.start) < .now }) : broadcasts
+        for broadcast in coming.prefix(25) {
+            guard !Task.isCancelled else { return }
+            if let url = broadcast.imageURL ?? broadcast.complement?.imageURL { _ = try? await ImageStore.shared.image(url, size: .thumbnail) }
         }
     }
 }

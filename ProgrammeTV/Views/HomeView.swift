@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var moment = HomeDay.Moment.now
     /// Change à chaque appui et à chaque retour dans l'app, pour replacer les cartes.
     @State private var token = 0
+    /// Change quand les grilles sont à relire, sans déplacer les cartes.
+    @State private var version = 0
     @Environment(TMDBAccount.self) private var tmdbAccount
     @AppStorage("hidesTMDBInvitation") private var hidesInvitation = false
     @State private var showsSettings = false
@@ -42,7 +44,10 @@ struct HomeView: View {
                                     withAnimation { hidesInvitation = true }
                                 }
                             }
-                            ForEach(channels) { ChannelShelf(channel: $0, moment: moment, token: token) }
+                            ForEach(Array(channels.enumerated()), id: \.element.id) { index, channel in
+                                ChannelShelf(channel: channel, moment: moment, token: token, version: version,
+                                             next: Array(channels.dropFirst(index + 1).prefix(14)))
+                            }
                             if !channels.isEmpty { SourceFooter().padding(.horizontal) }
                         }
                         .padding(.vertical, 8)
@@ -50,6 +55,7 @@ struct HomeView: View {
                     .overlay { if channels.isEmpty { NoFavoritesView() } }
                     .refreshable {
                         await load(refresh: true)
+                        ScheduleStore.shared.invalidate(refresh: true)
                         token += 1
                     }
                 }
@@ -80,7 +86,10 @@ struct HomeView: View {
             await load()
             token += 1
             // Les grilles s'affichent sans attendre, puis se complètent.
-            if await XMLTVGuide.shared.update() { token += 1 }
+            if await XMLTVGuide.shared.update() {
+                ScheduleStore.shared.invalidate()
+                version += 1
+            }
         }
     }
 
@@ -109,12 +118,30 @@ private struct ChannelShelf: View {
     let channel: Channel
     let moment: HomeDay.Moment
     let token: Int
-    @State private var state = Loadable<ChannelSchedule>.loading
-    @State private var position = ScrollPosition(idType: Broadcast.ID.self)
+    let version: Int
+    /// Les chaînes suivantes, préparées avant d'arriver à l'écran.
+    let next: [Channel]
+    @State private var state: Loadable<ChannelSchedule>
+    @State private var position: ScrollPosition
+    /// Dernier `token` pour lequel les cartes ont été placées.
+    @State private var placedToken: Int?
     @ScaledMetric private var cardWidth: CGFloat = 284
     @ScaledMetric private var cardHeight: CGFloat = 75
     @ScaledMetric private var channelWidth: CGFloat = 80
     @Environment(Favorites.self) private var favorites
+
+    init(channel: Channel, moment: HomeDay.Moment, token: Int, version: Int, next: [Channel]) {
+        self.channel = channel
+        self.moment = moment
+        self.token = token
+        self.version = version
+        self.next = next
+        // Une grille déjà lue s'affiche tout de suite, au bon endroit.
+        let known = ScheduleStore.shared.known(channel.slug)
+        _state = State(initialValue: known.map { .loaded($0) } ?? .loading)
+        _position = State(initialValue: Self.position(in: known, moment: moment))
+        _placedToken = State(initialValue: known == nil ? nil : token)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -144,12 +171,23 @@ private struct ChannelShelf: View {
 
             shelf
         }
-        .task(id: token) {
-            // Laisse passer les chaînes qui ne font que défiler.
-            try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else { return }
+        .onAppear { place(isAnimated: false) }
+        .onChange(of: token) { place(isAnimated: true) }
+        .task(id: [token, version]) {
+            if state.value == nil {
+                // Laisse passer les chaînes qui ne font que défiler.
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+            }
             await load()
-            place()
+            // Quatre chaînes à la fois, pour rester léger envers le site.
+            await withTaskGroup(of: Void.self) { group in
+                for (index, channel) in next.enumerated() {
+                    if index >= 4 { await group.next() }
+                    guard !Task.isCancelled else { return }
+                    group.addTask { await Self.prepare(channel, moment: moment) }
+                }
+            }
         }
     }
 
@@ -171,7 +209,7 @@ private struct ChannelShelf: View {
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
                 Text(message).font(.subheadline).foregroundStyle(.secondary)
-                Button("Réessayer") { Task { await load(); place() } }
+                Button("Réessayer") { Task { await load() } }
             }
             .padding(.horizontal)
         case .loaded(let schedule):
@@ -187,6 +225,7 @@ private struct ChannelShelf: View {
                                     BroadcastCard(broadcast: card, now: context.date, width: cardWidth, height: cardHeight)
                                 }
                                 .buttonStyle(.plain)
+                                .onAppear { Self.prepareImages(in: cards, after: card) }
                             }
                         }
                         .scrollTargetLayout()
@@ -203,17 +242,53 @@ private struct ChannelShelf: View {
         }
     }
 
-    private func place() {
-        guard let schedule = state.value else { return }
-        let cards = HomeDay.cards(schedule.broadcasts, now: .now)
-        if let target = HomeDay.target(in: cards, at: moment.date(now: .now)) {
-            withAnimation { position.scrollTo(id: target.id, anchor: .leading) }
-        }
+    private func place(isAnimated: Bool) {
+        guard placedToken != token, let schedule = state.value else { return }
+        placedToken = token
+        guard let target = Self.target(in: schedule, moment: moment) else { return }
+        withAnimation(isAnimated ? .default : nil) { position.scrollTo(id: target.id, anchor: .leading) }
+    }
+
+    private static func target(in schedule: ChannelSchedule, moment: HomeDay.Moment) -> Broadcast? {
+        HomeDay.target(in: HomeDay.cards(schedule.broadcasts, now: .now), at: moment.date(now: .now))
+    }
+
+    private static func position(in schedule: ChannelSchedule?, moment: HomeDay.Moment) -> ScrollPosition {
+        guard let target = schedule.flatMap({ target(in: $0, moment: moment) }) else { return ScrollPosition(idType: Broadcast.ID.self) }
+        return ScrollPosition(id: target.id, anchor: .leading)
     }
 
     private func load() async {
         let slug = channel.slug
-        state.update(with: await capture { try await GuideService.shared.schedule(channel: slug, day: .today) })
+        let result = await capture { try await ScheduleStore.shared.schedule(slug) }
+        // Une grille identique ne redessine rien.
+        if case .success(let schedule) = result, schedule == state.value { return }
+        if state.value == nil, case .success(let schedule) = result {
+            position = Self.position(in: schedule, moment: moment)
+            placedToken = token
+        }
+        state.update(with: result)
+    }
+
+    /// Lit la grille d'une chaîne qui va arriver à l'écran, et ses premières images.
+    private static func prepare(_ channel: Channel, moment: HomeDay.Moment) async {
+        if let url = channel.logoURL { Task { try? await ImageStore.shared.image(url, size: .thumbnail) } }
+        guard let schedule = try? await ScheduleStore.shared.schedule(channel.slug),
+              let target = target(in: schedule, moment: moment) else { return }
+        let cards = HomeDay.cards(schedule.broadcasts, now: .now)
+        await withTaskGroup { group in
+            for card in cards.drop(while: { $0.id != target.id }).prefix(3) {
+                group.addTask { _ = await ImageStore.shared.image(for: card.imageRequest, size: .thumbnail) }
+            }
+        }
+    }
+
+    private static func prepareImages(in cards: [Broadcast], after card: Broadcast) {
+        guard let index = cards.firstIndex(of: card) else { return }
+        for other in cards[max(0, index - 2)..<min(cards.count, index + 4)] where other != card {
+            guard ImageStore.shared.cached(other.imageRequest, size: .thumbnail) == nil, !ImageStore.shared.isMissing(other.imageRequest) else { continue }
+            Task { await ImageStore.shared.image(for: other.imageRequest, size: .thumbnail) }
+        }
     }
 }
 
@@ -235,11 +310,15 @@ private struct BroadcastCard: View {
         HStack(spacing: 10) {
             ZStack {
                 genre.color.opacity(0.25)
-                Image(systemName: genre.symbol)
-                    .font(.title2)
-                    .foregroundStyle(genre.color)
-                ProgramImage(request: broadcast.imageRequest) { image, _ in
-                    if let image { image.resizable().scaledToFill() }
+                ProgramImage(request: broadcast.imageRequest) { image, isLoading in
+                    if let image {
+                        image.resizable().scaledToFill()
+                    } else if !isLoading {
+                        // Seulement quand aucune image n'existe, pour ne pas la remplacer ensuite.
+                        Image(systemName: genre.symbol)
+                            .font(.title2)
+                            .foregroundStyle(genre.color)
+                    }
                 }
             }
             .frame(width: height * 16 / 9, height: height)

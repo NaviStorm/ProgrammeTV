@@ -4,12 +4,14 @@ import SwiftUI
 struct ChannelLogo: View {
     let channel: Channel
     var width: CGFloat = 52
+    @State private var logo: UIImage?
+    @State private var hasNoLogo = false
 
     var body: some View {
-        AsyncImage(url: channel.logoURL) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFit().padding(4)
-            } else {
+        ZStack {
+            if let image = logo ?? channel.logoURL.flatMap({ ImageStore.shared.cached($0, size: .thumbnail) }) {
+                Image(uiImage: image).resizable().scaledToFit().padding(4)
+            } else if hasNoLogo || channel.logoURL == nil {
                 Text(channel.name.prefix(3).uppercased())
                     .font(.caption.bold())
                     .foregroundStyle(.black.opacity(0.6))
@@ -20,6 +22,11 @@ struct ChannelLogo: View {
         .background(.white, in: .rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.quaternary) }
         .accessibilityHidden(true)
+        .task(id: channel.logoURL) {
+            guard let url = channel.logoURL else { return }
+            logo = try? await ImageStore.shared.image(url, size: .thumbnail)
+            hasNoLogo = logo == nil
+        }
     }
 }
 
@@ -38,77 +45,45 @@ extension Broadcast {
     }
 }
 
-/// Cherche l'image d'un programme dans la grille, dans le fichier XML TV Fr, dans sa fiche, puis sur TMDB.
-/// Passe à la source suivante si l'image manque ou si son adresse ne marche plus.
+/// Image d'un programme, dessinée dès la première image si elle est déjà connue, sinon en fondu.
 struct ProgramImage<Content: View>: View {
     /// Ce qui relance la recherche : une clé TMDB ajoutée ou un fichier XML TV Fr arrivé entre-temps.
     private struct Trigger: Equatable {
+        let key: ImageStore.Key
         let revision: Int
         let complementURL: URL?
     }
 
     let request: ImageRequest
+    var size = ImageStore.Size.thumbnail
     /// Reçoit l'image, ou `nil`, et indique si un chargement est en cours.
     @ViewBuilder let content: (Image?, Bool) -> Content
     @Environment(TMDBAccount.self) private var account
-    @State private var url: URL?
-    @State private var tried: Set<URL> = []
+    @State private var loaded: (key: ImageStore.Key, image: UIImage?)?
 
     var body: some View {
+        let store = ImageStore.shared
+        let result = loaded?.key == request.key ? loaded : nil
+        // En attendant la grande image, la vignette.
+        let image = result?.image ?? store.cached(request, size: size) ?? store.cached(request, size: .thumbnail)
         ZStack {
-            if let url {
-                AsyncImage(url: url) { phase in
-                    if let error = phase.error {
-                        ZStack {
-                            content(nil, false)
-                            // Vue à part : une tâche posée sur un contenu vide ne démarrerait pas.
-                            Color.clear.frame(width: 0, height: 0)
-                                .task { if Self.isDeadLink(error) { await searchNext() } }
-                        }
-                    } else {
-                        content(phase.image, phase.image == nil)
-                    }
-                }
-                .id(url)
-            } else {
-                content(nil, false)
-            }
+            content(image.map { Image(uiImage: $0) }, image == nil && result == nil && !store.isMissing(request))
         }
-        .task(id: Trigger(revision: account.revision, complementURL: request.complement?.imageURL)) {
-            guard url == nil else { return }
+        .task(id: Trigger(key: request.key, revision: account.revision, complementURL: request.complement?.imageURL)) {
+            if result?.image != nil { return }
+            if let known = store.cached(request, size: size) {
+                loaded = (request.key, known)
+                return
+            }
             if request.imageURL == nil, request.complement?.imageURL == nil {
                 // Laisse passer les programmes qui ne font que défiler.
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await Task.sleep(for: .milliseconds(200))
                 guard !Task.isCancelled else { return }
             }
-            await searchNext()
-        }
-    }
-
-    private func searchNext() async {
-        if show(request.imageURL) || show(request.complement?.imageURL) { return }
-        let detail = await GuideService.shared.programDetail(slug: request.slug)
-        guard !Task.isCancelled else { return }
-        if show(detail?.imageURL) { return }
-        if let reference = ProgramReference(title: request.title, kind: request.kind, detail: detail, complement: request.complement) {
-            let found = await PosterFinder.shared.image(for: reference)
+            let found = await store.image(for: request, size: size)
             guard !Task.isCancelled else { return }
-            if show(found) { return }
+            withAnimation(.easeOut(duration: 0.2)) { loaded = (request.key, found) }
         }
-        url = nil
-    }
-
-    /// Faux si l'adresse manque ou a déjà été essayée.
-    private func show(_ next: URL?) -> Bool {
-        guard let next, tried.insert(next).inserted else { return false }
-        url = next
-        return true
-    }
-
-    /// Une coupure du réseau ou un défilement ne dit rien de l'adresse.
-    private static func isDeadLink(_ error: Error) -> Bool {
-        guard let code = (error as? URLError)?.code else { return true }
-        return ![.cancelled, .notConnectedToInternet, .networkConnectionLost, .timedOut].contains(code)
     }
 }
 

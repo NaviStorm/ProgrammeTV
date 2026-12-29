@@ -76,7 +76,7 @@ struct UpcomingEvening: Identifiable, Hashable, Sendable {
     var id: String { when + title }
 }
 
-struct ChannelSchedule: Sendable {
+struct ChannelSchedule: Equatable, Sendable {
     let broadcasts: [Broadcast]
     let upcomingEvenings: [UpcomingEvening]
 }

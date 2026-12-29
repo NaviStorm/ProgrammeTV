@@ -15,7 +15,7 @@ struct ProgramView: View {
         LoadableView(state: state, retry: load) { detail in
             List {
                 Section {
-                    ProgramImage(request: broadcast?.imageRequest ?? ImageRequest(imageURL: imageURL, slug: slug, title: title)) { image, isLoading in
+                    ProgramImage(request: broadcast?.imageRequest ?? ImageRequest(imageURL: imageURL, slug: slug, title: title), size: .full) { image, isLoading in
                         if let image {
                             image.resizable().scaledToFit()
                                 // Une affiche verticale ne doit pas repousser le titre et l'horaire hors de l'écran.
