@@ -72,6 +72,8 @@ struct HomeView: View {
             guard scenePhase == .active else { return }
             await load()
             token += 1
+            // Les grilles s'affichent sans attendre, puis se complètent.
+            if await XMLTVGuide.shared.update() { token += 1 }
         }
     }
 

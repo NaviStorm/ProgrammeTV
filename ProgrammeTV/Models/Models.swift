@@ -20,6 +20,8 @@ struct Broadcast: Identifiable, Hashable, Sendable {
     var imageURL: URL?
     /// Identifiant de la fiche du programme, quand le site en publie une.
     var programSlug: String?
+    /// Le même programme dans le fichier XML TV Fr.
+    var complement: XMLTVEntry?
 
     var id: String { "\(start.timeIntervalSince1970)-\(title)" }
 

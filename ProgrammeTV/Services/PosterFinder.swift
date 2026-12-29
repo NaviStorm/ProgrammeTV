@@ -19,7 +19,7 @@ struct ProgramReference: Hashable, Sendable {
     }
 
     /// `nil` si le programme n'est ni un film ni une série.
-    init?(title: String, kind: String?, detail: ProgramDetail?) {
+    init?(title: String, kind: String?, detail: ProgramDetail?, complement: XMLTVEntry? = nil) {
         let tags = detail?.tags ?? []
         if tags.contains(where: { ["Film", "Téléfilm"].contains($0) }) {
             isSeries = false
@@ -32,12 +32,14 @@ struct ProgramReference: Hashable, Sendable {
         }
         titles = [title]
         if let other = detail?.title, other != title { titles.append(other) }
-        year = tags.lazy.compactMap { Int($0.filter(\.isNumber)) }.first { (1880...2100).contains($0) }
+        year = tags.lazy.compactMap { Int($0.filter(\.isNumber)) }.first { (1880...2100).contains($0) } ?? complement?.year
         func names(_ role: String) -> [String] {
             (detail?.credits ?? []).filter { $0.role == role }.flatMap { $0.names.components(separatedBy: ", ") }
         }
         directors = names("Réalisation")
         actors = names("Avec")
+        if directors.isEmpty { directors = complement?.directors ?? [] }
+        if actors.isEmpty { actors = complement?.actors ?? [] }
     }
 }
 

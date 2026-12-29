@@ -1,0 +1,70 @@
+import Foundation
+import Testing
+@testable import ProgrammeTV
+
+struct XMLTVTests {
+    private let xml = """
+    <?xml version="1.0" encoding="UTF-8"?><tv>
+    <channel id="CinePlusTest.fr"><display-name>Ciné+ Test</display-name></channel>
+    <programme start="20261229223500 +0100" stop="20261230000500 +0100" channel="CinePlusTest.fr">
+      <title lang="fr">Le Chien &amp; moi</title><credits><director>Ana Roy</director><actor>Zoé Blanc</actor></credits>
+      <date>1992</date><category lang="fr">Film</category><icon src="http://images.test/chien.jpg" /></programme>
+    <programme start="20261230000500 +0100" stop="20261230005500 +0100" channel="CinePlusTest.fr">
+      <title>Rox</title><sub-title>Le sourire</sub-title><category>Série policière</category>
+      <episode-num system="xmltv_ns">17.6.</episode-num></programme>
+    <programme start="20270120000500 +0100" channel="CinePlusTest.fr"><title>Trop tard</title></programme></tv>
+    """
+    private let evening = ParisTime.parse("2026-12-29T22:35:00+01:00")!
+
+    private func entries() throws -> [XMLTVEntry] {
+        let period = evening.addingTimeInterval(-86400)..<evening.addingTimeInterval(86400)
+        return try #require(XMLTVFile.read(InputStream(data: Data(xml.utf8)), period: period).entries["CinePlusTest.fr"])
+    }
+
+    @Test func readsPrograms() throws {
+        #expect(try entries() == [
+            XMLTVEntry(start: evening, title: "Le Chien & moi", kind: "Film", imageURL: URL(string: "https://images.test/chien.jpg"),
+                       year: 1992, directors: ["Ana Roy"], actors: ["Zoé Blanc"]),
+            XMLTVEntry(start: evening.addingTimeInterval(5400), title: "Rox", subtitle: "Le sourire", number: "S18E7", kind: "Série"),
+        ])
+        #expect(XMLTVFile.date("20240229120000 +0000") == ParisTime.parse("2024-02-29T12:00:00Z"))
+        #expect(XMLTVFile.number(".5.") == nil && XMLTVFile.number("1.0/12.") == "S2E1")
+        #expect(XMLTVFile.kind(["Série documentaire"]) == nil && XMLTVFile.kind(["Série", "Série d'animation"]) == nil)
+    }
+
+    @Test func matchesSameTitleAroundTheSameTime() throws {
+        let grid = [
+            Broadcast(title: "Le chien et moi", start: evening),
+            Broadcast(title: "Le Chien & Moi", category: "Comédie", start: evening.addingTimeInterval(300), end: evening.addingTimeInterval(1800)),
+            Broadcast(title: "Rox", category: "Policier", start: evening.addingTimeInterval(5400)),
+            Broadcast(title: "Rox", subtitle: "Autre (S1E2)", start: evening.addingTimeInterval(5400)),
+            Broadcast(title: "Rox", start: evening.addingTimeInterval(9000)),
+        ]
+        let (result, matches) = XMLTVGuide.complete(grid, with: try entries())
+        #expect(matches == 3)
+        #expect(result.map { $0.complement != nil } == [false, true, true, true, false])
+        #expect(result[1].kind == "Film")
+        #expect(result[2].subtitle == "Le sourire (S18E7)")
+        #expect(result[3].subtitle == "Autre (S1E2)")
+    }
+
+    @Test func recognizesChannelNames() {
+        #expect(["canal-plus-sport", "Canal+ Sport", "CanalPlusSport"].map(XMLTVGuide.key) == Array(repeating: "canalsport", count: 3))
+        #expect(XMLTVGuide.key("cine-frisson") == XMLTVGuide.key("Ciné+ Frisson"))
+    }
+
+    /// Deux chaînes dont les identifiants ne diffèrent que par une majuscule, comme dans le vrai fichier.
+    @Test func installsCompressedFile() async throws {
+        let archive = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).gz")
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { for url in [archive, folder] { try? FileManager.default.removeItem(at: url) } }
+        try #require(Data(base64Encoded: "H4sICAAAAAAC/2d1aWRlLnhtbACd0M0KAiEQAOBXEa9LqRMFwqzHzh16AUkrQU10Cnr7dmkLloUO3YYZ5psfpIfB09Xm7CMLrudH3+gQ702tz5UbdKGVaJ+rbJM3Y411CsUsi2LqX0LlAwmDpd4u1abkWSNbqecgYacANMBmKyXrpJKSs4lYLEKBojf7EBOKd4ziS/6nl5+6s+SN0hqGc8dwNk4Mb3sBfIWseTsBAAA=")).write(to: archive)
+        try XMLTVGuide.install(archive, into: folder, now: evening)
+
+        let grid = ChannelSchedule(broadcasts: [Broadcast(title: "Film", start: evening)], upcomingEvenings: [])
+        let guide = XMLTVGuide(folder: folder)
+        #expect(await guide.complete(grid, channel: "test-1").broadcasts[0].complement != nil)
+        #expect(await guide.complete(grid, channel: "autre").broadcasts[0].complement == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 3)
+    }
+}

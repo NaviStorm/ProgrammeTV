@@ -49,8 +49,10 @@ extension Broadcast {
     ///
     /// Le site donne un genre (« Comédie », « Policier ») sans dire s'il s'agit d'un film ou d'une série :
     /// un nom d'épisode ou une durée courte désigne une série, le reste est un film.
+    /// Le fichier XML TV Fr, plus explicite, passe devant pour les fictions.
     var kind: String? {
-        guard let category else { return nil }
+        guard let category else { return complement?.kind }
+        if let kind = complement?.kind, [.fiction, .other].contains(Genre(category)) { return kind }
         let text = category.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
         func has(_ words: String...) -> Bool { words.contains(where: text.contains) }
 

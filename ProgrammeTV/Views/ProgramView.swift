@@ -13,7 +13,7 @@ struct ProgramView: View {
         LoadableView(state: state, retry: load) { detail in
             List {
                 Section {
-                    ProgramImage(request: ImageRequest(imageURL: imageURL, slug: slug, title: title, kind: broadcast?.kind)) { image, isLoading in
+                    ProgramImage(request: broadcast?.imageRequest ?? ImageRequest(imageURL: imageURL, slug: slug, title: title)) { image, isLoading in
                         if let image {
                             image.resizable().scaledToFit()
                         } else {
@@ -43,9 +43,10 @@ struct ProgramView: View {
                 if let summary = broadcast.map({ $0.summary(with: detail) }) ?? detail.summary {
                     Section("Résumé") { Text(summary) }
                 }
-                if !detail.credits.isEmpty {
+                let credits = detail.credits.isEmpty ? broadcast?.complement?.credits ?? [] : detail.credits
+                if !credits.isEmpty {
                     Section("Casting et équipe") {
-                        ForEach(detail.credits, id: \.self) { credit in
+                        ForEach(credits, id: \.self) { credit in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(credit.role).font(.caption).foregroundStyle(.secondary)
                                 Text(credit.names)
@@ -79,11 +80,18 @@ struct ProgramView: View {
         guard let slug else {
             state = .loaded(ProgramDetail(
                 title: title,
-                tags: [broadcast?.category, broadcast.map(ParisTime.range)].compactMap { $0 },
+                tags: [broadcast?.category, broadcast?.complement?.year.map(String.init), broadcast.map(ParisTime.range)].compactMap { $0 },
                 summary: broadcast?.summary, credits: [], airings: []
             ))
             return
         }
         state.update(with: await capture { try await GuideService.shared.program(slug: slug) })
+    }
+}
+
+private extension XMLTVEntry {
+    var credits: [ProgramDetail.Credit] {
+        [("Réalisation", directors), ("Avec", actors)].filter { !$0.1.isEmpty }
+            .map { .init(role: $0.0, names: $0.1.joined(separator: ", ")) }
     }
 }

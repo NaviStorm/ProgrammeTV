@@ -1,0 +1,152 @@
+import Foundation
+import os
+
+/// Complète les grilles de guidetvplus.com avec le fichier de XML TV Fr.
+/// Le fichier est téléchargé au plus une fois par jour, en Wi-Fi, puis rangé chaîne par chaîne sur l'iPhone.
+actor XMLTVGuide {
+    static let shared = XMLTVGuide(folder: URL.cachesDirectory.appending(path: "xmltv"))
+    static let website = URL(string: "https://xmltvfr.fr")!
+    private static let source = URL(string: "https://xmltvfr.fr/xmltv/xmltv_fr.xml.gz")!
+    private static let log = Logger(subsystem: "com.tandreuperouges.programmetv", category: "XMLTV")
+
+    /// Un nom peut désigner plusieurs chaînes du fichier (« Arte.fr », « Arte.be »).
+    private struct Index: Codable {
+        var date: Date
+        /// Numéros des fichiers de chaînes, par nom simplifié.
+        var channels: [String: [Int]]
+    }
+
+    private let folder: URL
+    private var index: Index?
+    private var entries: [Int: [XMLTVEntry]] = [:]
+    private var running: Task<Bool, Never>?
+    private var lastAttempt = Date.distantPast
+
+    init(folder: URL) {
+        self.folder = folder
+        index = try? JSONDecoder().decode(Index.self, from: Data(contentsOf: folder.appending(path: "index.json")))
+    }
+
+    // MARK: Rapprochement
+
+    func complete(_ schedule: ChannelSchedule, channel slug: String) -> ChannelSchedule {
+        guard let ids = index?.channels[Self.key(slug)] else { return schedule }
+        let results = ids.map { Self.complete(schedule.broadcasts, with: load($0)) }
+        // Les deux grilles doivent vraiment se ressembler, sinon ce n'est pas la même chaîne.
+        guard let best = results.max(by: { $0.matches < $1.matches }), best.matches * 2 >= schedule.broadcasts.count else { return schedule }
+        return ChannelSchedule(broadcasts: best.broadcasts, upcomingEvenings: schedule.upcomingEvenings)
+    }
+
+    /// Même titre, à un quart d'heure près.
+    static func complete(_ broadcasts: [Broadcast], with entries: [XMLTVEntry]) -> (broadcasts: [Broadcast], matches: Int) {
+        let candidates = entries.map { (entry: $0, title: key($0.title)) }
+        var matches = 0
+        let result = broadcasts.map { broadcast in
+            let title = key(broadcast.title)
+            let near = candidates.filter { candidate in
+                guard abs(candidate.entry.start.timeIntervalSince(broadcast.start)) <= 15 * 60 else { return false }
+                if candidate.title == title { return true }
+                return min(candidate.title.count, title.count) > 4 && (candidate.title.contains(title) || title.contains(candidate.title))
+            }
+            guard let entry = near.min(by: {
+                abs($0.entry.start.timeIntervalSince(broadcast.start)) < abs($1.entry.start.timeIntervalSince(broadcast.start))
+            })?.entry else { return broadcast }
+            matches += 1
+            var completed = broadcast
+            completed.complement = entry
+            if Episode(broadcast.subtitle)?.number == nil, let number = entry.number {
+                completed.subtitle = [broadcast.subtitle ?? entry.subtitle, "(\(number))"].compactMap { $0 }.joined(separator: " ")
+            } else if broadcast.subtitle == nil {
+                completed.subtitle = entry.subtitle
+            }
+            return completed
+        }
+        return (result, matches)
+    }
+
+    /// « canal-plus-sport », « Canal+ Sport » et « CanalPlusSport » deviennent « canalsport ».
+    static func key(_ name: String) -> String {
+        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+            .replacing("plus", with: "").filter { $0.isLetter || $0.isNumber }
+    }
+
+    private func load(_ id: Int) -> [XMLTVEntry] {
+        if let known = entries[id] { return known }
+        let read = (try? JSONDecoder().decode([XMLTVEntry].self, from: Data(contentsOf: Self.file(id, in: folder)))) ?? []
+        entries[id] = read
+        return read
+    }
+
+    /// Un numéro plutôt que l'identifiant : deux chaînes ne diffèrent parfois que par une majuscule.
+    private static func file(_ id: Int, in folder: URL) -> URL {
+        folder.appending(path: "\(id).json")
+    }
+
+    // MARK: Mise à jour
+
+    /// Télécharge le fichier du jour si besoin. Vrai si de nouvelles données sont prêtes.
+    func update(now: Date = .now) async -> Bool {
+        if let running { return await running.value }
+        // Le fichier est refait chaque nuit, un peu après quatre heures.
+        let calendar = ParisTime.calendar
+        let morning = calendar.date(bySettingHour: 5, minute: 0, second: 0, of: now) ?? now
+        let expected = morning <= now ? morning : morning.addingTimeInterval(-86400)
+        if let date = index?.date, date >= expected { return false }
+        guard now.timeIntervalSince(lastAttempt) > 30 * 60 else { return false }
+        lastAttempt = now
+
+        let folder = folder
+        let task = Task.detached(priority: .utility) {
+            do {
+                try await Self.download(into: folder, now: now)
+                return true
+            } catch {
+                Self.log.notice("Fichier XML TV non mis à jour : \(error.localizedDescription, privacy: .public)")
+                return false
+            }
+        }
+        running = task
+        let isNew = await task.value
+        running = nil
+        if isNew {
+            entries = [:]
+            index = try? JSONDecoder().decode(Index.self, from: Data(contentsOf: folder.appending(path: "index.json")))
+        }
+        return isNew
+    }
+
+    private static func download(into folder: URL, now: Date) async throws {
+        var request = URLRequest(url: source, timeoutInterval: 60)
+        request.allowsExpensiveNetworkAccess = false // 12 Mo : pas en données mobiles.
+        request.allowsConstrainedNetworkAccess = false
+        let (archive, response) = try await URLSession.shared.download(for: request)
+        defer { try? FileManager.default.removeItem(at: archive) }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        try install(archive, into: folder, now: now)
+    }
+
+    static func install(_ archive: URL, into folder: URL, now: Date) throws {
+        let files = FileManager.default
+        let work = files.temporaryDirectory.appending(path: UUID().uuidString)
+        try files.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: work) }
+
+        let xml = work.appending(path: "guide.xml")
+        try XMLTVFile.gunzip(archive, to: xml)
+        guard let stream = InputStream(url: xml) else { throw CocoaError(.fileReadUnknown) }
+        // D'hier à dans quatre jours, pour tenir quelques jours sans Wi-Fi.
+        let contents = try XMLTVFile.read(stream, period: now.addingTimeInterval(-36 * 3600)..<now.addingTimeInterval(4 * 86400))
+
+        let new = work.appending(path: "new")
+        try files.createDirectory(at: new, withIntermediateDirectories: true)
+        var channels: [String: [Int]] = [:]
+        for (id, item) in contents.entries.enumerated() {
+            try JSONEncoder().encode(item.value).write(to: file(id, in: new))
+            for name in Set((contents.names[item.key] ?? []).map(key)) where !name.isEmpty { channels[name, default: []].append(id) }
+        }
+        try JSONEncoder().encode(Index(date: now, channels: channels)).write(to: new.appending(path: "index.json"))
+        try? files.removeItem(at: folder)
+        try files.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try files.moveItem(at: new, to: folder)
+    }
+}

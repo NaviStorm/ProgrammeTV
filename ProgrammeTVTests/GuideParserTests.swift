@@ -126,6 +126,7 @@ struct GuideParserTests {
         let cast = "Avec : Zoé Martin (Zoé) Pierre-Yves Le Bon (Tom) Évelyne El Garb Klaï (Suzanne) "
         #expect(SummaryCleaner.story(in: crew + cast + "Avec la participation de : Tom Mars (Gabriel Krem) Saison 3 " + story) == story)
         #expect(SummaryCleaner.story(in: crew + cast + story) == story)
+        #expect(SummaryCleaner.story(in: "La vague \\\"folle\\\".") == "La vague \"folle\".")
         // Dans le doute, rien n'est retiré.
         for text in [story, crew + story, crew + "Avec : Zoé Martin, Tom Mars " + story, crew + cast, "Zoé enquête. " + cast + story] {
             #expect(SummaryCleaner.story(in: text) == text)

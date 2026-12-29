@@ -54,7 +54,8 @@ actor GuideService {
     /// Une grille vide est normale : le site n'a pas les programmes de toutes les chaînes.
     func schedule(channel slug: String, day: Day, refresh: Bool = false) async throws -> ChannelSchedule {
         let suffix = day == .tomorrow ? "demain/" : ""
-        return GuideParser.schedule(try await page("/programme-tv/\(slug)/\(suffix)", refresh: refresh))
+        let schedule = GuideParser.schedule(try await page("/programme-tv/\(slug)/\(suffix)", refresh: refresh))
+        return await XMLTVGuide.shared.complete(schedule, channel: slug)
     }
 
     func program(slug: String) async throws -> ProgramDetail {

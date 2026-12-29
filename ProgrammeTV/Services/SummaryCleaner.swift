@@ -3,7 +3,8 @@ import Foundation
 /// Certaines chaînes placent toute l'équipe (création, réalisation, production, acteurs) avant l'histoire.
 enum SummaryCleaner {
     /// Rend l'histoire seule. Le texte reste entier si la fin de la liste n'est pas certaine.
-    static func story(in text: String) -> String {
+    static func story(in rawText: String) -> String {
+        let text = rawText.replacing("\\\"", with: "\"") // Le site laisse parfois « \" » à la place de « " ».
         // « Avec : Prénom Nom (Rôle) Prénom Nom (Rôle) », puis parfois « Avec la participation de : … ».
         let name = #"\p{Lu}[\p{L}'’.\-]*(?:\s+(?:\p{Lu}[\p{L}'’.\-]*|de|du|des|d'|la|le|van|von|di|da|el))*"#
         let cast = #"Avec(?:\s+la\s+participation\s+de)?\s*:\s*(?:"# + name + #"\s*\([^()]{1,80}\)[\s,]*)+"#

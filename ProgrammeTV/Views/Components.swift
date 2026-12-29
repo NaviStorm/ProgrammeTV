@@ -29,23 +29,30 @@ struct ImageRequest: Hashable {
     var slug: String?
     let title: String
     var kind: String?
+    var complement: XMLTVEntry?
 }
 
 extension Broadcast {
-    var imageRequest: ImageRequest { ImageRequest(imageURL: imageURL, slug: programSlug, title: title, kind: kind) }
+    var imageRequest: ImageRequest {
+        ImageRequest(imageURL: imageURL, slug: programSlug, title: title, kind: kind, complement: complement)
+    }
 }
 
-/// Cherche l'image d'un programme dans la grille, puis dans sa fiche, puis sur TMDB.
+/// Cherche l'image d'un programme dans la grille, dans le fichier XML TV Fr, dans sa fiche, puis sur TMDB.
 /// Passe à la source suivante si l'image manque ou si son adresse ne marche plus.
 struct ProgramImage<Content: View>: View {
-    private enum Source { case grid, page, tmdb }
+    /// Ce qui relance la recherche : une clé TMDB ajoutée ou un fichier XML TV Fr arrivé entre-temps.
+    private struct Trigger: Equatable {
+        let revision: Int
+        let complementURL: URL?
+    }
 
     let request: ImageRequest
     /// Reçoit l'image, ou `nil`, et indique si un chargement est en cours.
     @ViewBuilder let content: (Image?, Bool) -> Content
     @Environment(TMDBAccount.self) private var account
     @State private var url: URL?
-    @State private var source = Source.grid
+    @State private var tried: Set<URL> = []
 
     var body: some View {
         ZStack {
@@ -67,39 +74,35 @@ struct ProgramImage<Content: View>: View {
                 content(nil, false)
             }
         }
-        // Relancé aussi quand l'utilisateur ajoute sa clé TMDB.
-        .task(id: account.revision) {
+        .task(id: Trigger(revision: account.revision, complementURL: request.complement?.imageURL)) {
             guard url == nil else { return }
-            if source == .tmdb { source = .page }
-            if let gridURL = request.imageURL {
-                url = gridURL
-            } else {
+            if request.imageURL == nil, request.complement?.imageURL == nil {
                 // Laisse passer les programmes qui ne font que défiler.
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                await searchNext()
             }
+            await searchNext()
         }
     }
 
     private func searchNext() async {
+        if show(request.imageURL) || show(request.complement?.imageURL) { return }
         let detail = await GuideService.shared.programDetail(slug: request.slug)
         guard !Task.isCancelled else { return }
-        if source == .grid {
-            source = .page
-            if let pageURL = detail?.imageURL, pageURL != url {
-                url = pageURL
-                return
-            }
-        }
-        guard source == .page else { return }
-        var found: URL?
-        if let reference = ProgramReference(title: request.title, kind: request.kind, detail: detail) {
-            found = await PosterFinder.shared.image(for: reference)
+        if show(detail?.imageURL) { return }
+        if let reference = ProgramReference(title: request.title, kind: request.kind, detail: detail, complement: request.complement) {
+            let found = await PosterFinder.shared.image(for: reference)
             guard !Task.isCancelled else { return }
+            if show(found) { return }
         }
-        source = .tmdb
-        url = found
+        url = nil
+    }
+
+    /// Faux si l'adresse manque ou a déjà été essayée.
+    private func show(_ next: URL?) -> Bool {
+        guard let next, tried.insert(next).inserted else { return false }
+        url = next
+        return true
     }
 
     /// Une coupure du réseau ou un défilement ne dit rien de l'adresse.
@@ -176,6 +179,7 @@ struct SourceFooter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Link("Source : guidetvplus.com", destination: GuideParser.baseURL)
+            Link("Compléments : XML TV Fr", destination: XMLTVGuide.website)
             Link("Certaines images : TMDB", destination: URL(string: "https://www.themoviedb.org")!)
             Text("Cette app utilise l'API de TMDB, mais n'est ni approuvée ni certifiée par TMDB.")
                 .foregroundStyle(.secondary)
