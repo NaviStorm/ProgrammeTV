@@ -3,16 +3,9 @@ import SwiftUI
 /// Page d'accueil : la journée de chaque chaîne en cartes illustrées,
 /// placées sur le moment choisi en haut de l'écran.
 struct HomeView: View {
-    private enum Filter: String, CaseIterable, Identifiable {
-        case tnt = "TNT"
-        case favorites = "Mes favoris"
-        case all = "Toutes les chaînes"
-        var id: Self { self }
-    }
-
     @Environment(Favorites.self) private var favorites
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("homeFilter") private var filter = Filter.tnt
+    @AppStorage("homeFilter") private var filter = ChannelFilter.tnt
     @State private var state = Loadable<[NowPlaying]>.loading
     @State private var moment = HomeDay.Moment.now
     /// Change à chaque appui et à chaque retour dans l'app, pour replacer les cartes.
@@ -27,7 +20,7 @@ struct HomeView: View {
     var body: some View {
         SplitScreen {
             LoadableView(state: state, retry: { await load() }) { items in
-                let channels = visible(items.map(\.channel))
+                let channels = filter.select(items.map(\.channel), favorites: favorites)
                 VStack(spacing: 0) {
                     moments
                     if !channels.isEmpty {
@@ -70,9 +63,7 @@ struct HomeView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Choisir les chaînes", systemImage: "line.3.horizontal.decrease") {
-                        Picker("Chaînes", selection: $filter) {
-                            ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
-                        }
+                        ChannelFilterPicker(selection: $filter)
                         Divider()
                         Button("Réglages", systemImage: "gearshape") { showsSettings = true }
                     }
@@ -97,14 +88,6 @@ struct HomeView: View {
         ChoiceBar(choices: HomeDay.Moment.allCases, selection: moment, title: \.rawValue) { item in
             moment = item
             token += 1
-        }
-    }
-
-    private func visible(_ channels: [Channel]) -> [Channel] {
-        switch filter {
-        case .tnt: channels.filter { $0.number != nil }
-        case .favorites: favorites.select(channels) { $0 }
-        case .all: channels
         }
     }
 
@@ -263,7 +246,8 @@ private struct ChannelShelf: View {
         let result = await capture { try await ScheduleStore.shared.schedule(slug) }
         // Une grille identique ne redessine rien.
         if case .success(let schedule) = result, schedule == state.value { return }
-        if state.value == nil, case .success(let schedule) = result {
+        // Une grille complétée peut révéler le programme en cours : on s'y place, sauf si la ligne a été déplacée à la main.
+        if state.value == nil || !position.isPositionedByUser, case .success(let schedule) = result {
             position = Self.position(in: schedule, moment: moment)
             placedToken = token
         }

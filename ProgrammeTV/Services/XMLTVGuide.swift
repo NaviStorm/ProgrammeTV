@@ -12,9 +12,9 @@ actor XMLTVGuide {
     /// Un nom peut désigner plusieurs chaînes du fichier (« Arte.fr », « Arte.be »).
     private struct Index: Codable {
         /// Absente des fichiers rangés par une ancienne version de l'app, qui sont alors téléchargés à nouveau.
-        var version = 2
+        var version = 4
         var date: Date
-        /// Numéros des fichiers de chaînes, par nom simplifié.
+        /// Numéros des fichiers de chaînes, par nom simplifié, les chaînes françaises d'abord.
         var channels: [String: [Int]]
     }
 
@@ -26,7 +26,12 @@ actor XMLTVGuide {
 
     init(folder: URL) {
         self.folder = folder
-        index = try? JSONDecoder().decode(Index.self, from: Data(contentsOf: folder.appending(path: "index.json")))
+        index = Self.readIndex(in: folder)
+    }
+
+    private static func readIndex(in folder: URL) -> Index? {
+        let index = try? JSONDecoder().decode(Index.self, from: Data(contentsOf: folder.appending(path: "index.json")))
+        return index?.version == 4 ? index : nil
     }
 
     // MARK: Rapprochement
@@ -129,6 +134,73 @@ actor XMLTVGuide {
         folder.appending(path: "\(id).json")
     }
 
+    // MARK: Films et séries
+
+    /// Les films et les séries sont aussi rangés par jour, pour les lister sans ouvrir chaque chaîne.
+    private struct FictionEntry: Codable, Sendable {
+        let channel: Int
+        let entry: XMLTVEntry
+    }
+
+    private static func fictionFile(_ day: Date, in folder: URL) -> URL {
+        folder.appending(path: "fictions-\(Int(day.timeIntervalSince1970)).json")
+    }
+
+    /// Les jours connus, à partir d'aujourd'hui.
+    func dates(now: Date = .now) -> [Date] {
+        guard index != nil else { return [] }
+        let today = ParisTime.calendar.startOfDay(for: now)
+        return (0..<15).compactMap { ParisTime.calendar.date(byAdding: .day, value: $0, to: today) }
+            .filter { FileManager.default.fileExists(atPath: Self.fictionFile($0, in: folder).path) }
+    }
+
+    /// `playing` : ce que le site annonce en ce moment, pour les chaînes absentes du fichier.
+    func fictions(_ kind: FictionKind, span: FictionSpan, channels: [Channel], playing: [NowPlaying], now: Date = .now) async -> [FictionDay] {
+        var known: [Int: Channel] = [:]
+        for channel in channels {
+            if let id = index?.channels[Self.key(channel.slug)]?.first { known[id] = channel }
+        }
+        let today = ParisTime.calendar.startOfDay(for: now)
+        let yesterday = ParisTime.calendar.date(byAdding: .day, value: -1, to: today) ?? today
+        let days: [Date] = switch span {
+        case .now: [yesterday, today]
+        case .week: dates(now: now)
+        case .day(let date): [date]
+        }
+        var found = await Self.read(days, kind: kind, channels: known, in: folder)
+        if span == .now {
+            let selected = Set(channels.map(\.slug)), covered = Set(known.values.map(\.slug))
+            let others = playing.filter { selected.contains($0.channel.slug) && !covered.contains($0.channel.slug) }
+                .compactMap { item in item.current.map { (channel: item.channel, broadcast: $0) } }
+                .filter { $0.broadcast.kind == kind.rawValue }
+            let live = (found.values.flatMap { $0 } + others).filter { $0.broadcast.isLive(at: now) }
+            return live.isEmpty ? [] : [FictionDay(date: today, showings: Showing.group(live))]
+        }
+        // Aujourd'hui, les programmes terminés ne servent plus.
+        found[today]?.removeAll { ($0.broadcast.end ?? $0.broadcast.start) <= now }
+        return found.map { FictionDay(date: $0, showings: Showing.group($1)) }
+            .filter { !$0.showings.isEmpty }.sorted { $0.date < $1.date }
+    }
+
+    /// Lit plusieurs jours à la fois, sans retenir les grilles qui attendent.
+    private nonisolated static func read(
+        _ days: [Date], kind: FictionKind, channels: [Int: Channel], in folder: URL
+    ) async -> [Date: [(channel: Channel, broadcast: Broadcast)]] {
+        await withTaskGroup(of: (Date, [(channel: Channel, broadcast: Broadcast)]).self) { group in
+            for day in days {
+                group.addTask {
+                    let list = (try? JSONDecoder().decode([FictionEntry].self, from: Data(contentsOf: fictionFile(day, in: folder)))) ?? []
+                    return (day, list.compactMap { item in
+                        guard let channel = channels[item.channel] else { return nil }
+                        let broadcast = Broadcast(item.entry, programSlug: nil)
+                        return broadcast.kind == kind.rawValue ? (channel, broadcast) : nil
+                    })
+                }
+            }
+            return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+        }
+    }
+
     // MARK: Mise à jour
 
     /// Télécharge le fichier du jour si besoin. Vrai si de nouvelles données sont prêtes.
@@ -157,7 +229,7 @@ actor XMLTVGuide {
         running = nil
         if isNew {
             entries = [:]
-            index = try? JSONDecoder().decode(Index.self, from: Data(contentsOf: folder.appending(path: "index.json")))
+            index = Self.readIndex(in: folder)
         }
         return isNew
     }
@@ -172,6 +244,29 @@ actor XMLTVGuide {
         try install(archive, into: folder, now: now)
     }
 
+    /// Plusieurs épisodes d'affilée ont la durée d'un film. Si le même titre est une série ailleurs
+    /// dans le fichier, et n'y est jamais annoncé comme film, c'est une série partout.
+    static func recognizingSeries(_ entries: [String: [XMLTVEntry]]) -> [String: [XMLTVEntry]] {
+        var series: Set<String> = [], films: Set<String> = []
+        for entry in entries.values.joined() {
+            if entry.kind == FictionKind.film.rawValue {
+                films.insert(key(entry.title))
+            } else if Broadcast(entry, programSlug: nil).kind == FictionKind.series.rawValue {
+                series.insert(key(entry.title))
+            }
+        }
+        series.subtract(films)
+        return entries.mapValues { list in
+            list.map { entry in
+                guard entry.kind == nil, Broadcast(entry, programSlug: nil).kind == FictionKind.film.rawValue,
+                      series.contains(key(entry.title)) else { return entry }
+                var series = entry
+                series.kind = FictionKind.series.rawValue
+                return series
+            }
+        }
+    }
+
     static func install(_ archive: URL, into folder: URL, now: Date) throws {
         let files = FileManager.default
         let work = files.temporaryDirectory.appending(path: UUID().uuidString)
@@ -182,15 +277,23 @@ actor XMLTVGuide {
         try XMLTVFile.decompress(archive, to: xml)
         guard let stream = InputStream(url: xml) else { throw CocoaError(.fileReadUnknown) }
         // D'hier au dernier jour du fichier, qui couvre un peu plus d'une semaine.
-        let contents = try XMLTVFile.read(stream, period: now.addingTimeInterval(-36 * 3600)..<now.addingTimeInterval(15 * 86400))
+        var contents = try XMLTVFile.read(stream, period: now.addingTimeInterval(-36 * 3600)..<now.addingTimeInterval(15 * 86400))
+
+        contents.entries = recognizingSeries(contents.entries)
 
         let new = work.appending(path: "new")
         try files.createDirectory(at: new, withIntermediateDirectories: true)
         var channels: [String: [Int]] = [:]
-        for (id, item) in contents.entries.enumerated() {
+        var fictions: [Date: [FictionEntry]] = [:]
+        let items = contents.entries.sorted { ($0.key.hasSuffix(".fr") ? 0 : 1, $0.key) < ($1.key.hasSuffix(".fr") ? 0 : 1, $1.key) }
+        for (id, item) in items.enumerated() {
+            for entry in item.value where FictionKind(rawValue: Broadcast(entry, programSlug: nil).kind ?? "") != nil {
+                fictions[ParisTime.calendar.startOfDay(for: entry.start), default: []].append(FictionEntry(channel: id, entry: entry))
+            }
             try JSONEncoder().encode(item.value).write(to: file(id, in: new))
             for name in Set((contents.names[item.key] ?? []).map(key)) where !name.isEmpty { channels[name, default: []].append(id) }
         }
+        for (day, list) in fictions { try JSONEncoder().encode(list).write(to: fictionFile(day, in: new)) }
         try JSONEncoder().encode(Index(date: now, channels: channels)).write(to: new.appending(path: "index.json"))
         try? files.removeItem(at: folder)
         try files.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)

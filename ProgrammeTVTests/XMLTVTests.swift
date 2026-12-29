@@ -84,7 +84,7 @@ struct XMLTVTests {
         let archive = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).xz")
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { for url in [archive, folder] { try? FileManager.default.removeItem(at: url) } }
-        try #require(Data(base64Encoded: "/Td6WFoAAAFpIt42AgAhARYAAAB0L+Wj4AE6AJVdAB4dCsPg978Q0cMd0om+3sQquG5YDTfqHEF0WOwFk3YMk7xBOOROuENNLlQDlHZyA/XxoPysNRAAP21dv9reJi5SgNOoz2Ntqcj/FAqOE6UIZbJDMSoQbWuPG9AZisrmCRlIHHcO1+PzqOlGD30So1LCpIoIbiPC8KnYlrya3KxwpQRKwEu5wwwgz7l+8IUONYnvIixxAAAAAHyFrHkAAa0BuwIAAKjiQJI+MA2LAgAAAAABWVo=")).write(to: archive)
+        try #require(Data(base64Encoded: "/Td6WFoAAAFpIt42AgAhARYAAAB0L+Wj4AFsAJ9dAB4dCsPg978Q0cMd0om+3sQquG5YDTfqHEF0WOwFk3YMk7xBOOROuENNLlQDlHZyA/XxoPysNRAAP21dv9reJi5SgNOoz2Ntqcj/FAqOE6UIZbJDMSoQbWuPG9AZisrmCRlIHHcO1+PzqOlGD30So1LCpIoIbiPC8Vt1nhuA5bsjnqvqSGbLkLfr67ByPeW2/4XmEKxY+uuEbOw5W1j70AAAUdCGCgABtwHtAgAAK5Nr3j4wDYsCAAAAAAFZWg==")).write(to: archive)
         try XMLTVGuide.install(archive, into: folder, now: evening)
 
         let grid = ChannelSchedule(broadcasts: [Broadcast(title: "Film", start: evening)], upcomingEvenings: [])
@@ -94,6 +94,35 @@ struct XMLTVTests {
         #expect(days.first?.date == ParisTime.calendar.startOfDay(for: evening) && days.first?.broadcasts.first?.title == "Film")
         #expect(await guide.days(like: grid, channel: "autre", now: evening).isEmpty)
         #expect(await guide.complete(grid, channel: "autre").broadcasts[0].complement == nil)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 3)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 4)
+
+        let channel = Channel(slug: "test-1", name: "Test 1", number: 1, logoURL: nil)
+        #expect(await guide.dates(now: evening) == [ParisTime.calendar.startOfDay(for: evening)])
+        let films = await guide.fictions(.film, span: .week, channels: [channel], playing: [], now: evening.addingTimeInterval(-60))
+        #expect(films.flatMap(\.showings).map(\.channel) == [channel])
+        #expect(await guide.fictions(.series, span: .week, channels: [channel], playing: [], now: evening).isEmpty)
+        #expect(await guide.fictions(.film, span: .week, channels: [], playing: [], now: evening).isEmpty)
+    }
+
+    @Test func recognizesSeriesShownInARow() {
+        func entry(_ title: String, _ minutes: Double, kind: String? = nil) -> XMLTVEntry {
+            XMLTVEntry(start: evening, end: evening.addingTimeInterval(minutes * 60), title: title, category: "Comédie", kind: kind)
+        }
+        let result = XMLTVGuide.recognizingSeries([
+            "a": [entry("Kaa", 90), entry("Le Chien", 90), entry("Double", 90)],
+            "b": [entry("Kaa", 30), entry("Double", 30), entry("Double", 95, kind: "Film")],
+        ])
+        #expect(result["a"]?.map { Broadcast($0, programSlug: nil).kind } == ["Série", "Film", "Film"])
+    }
+
+    @Test func groupsEpisodesOfTheSameDay() {
+        let channels = ["a", "b"].map { Channel(slug: $0, name: $0, number: nil, logoURL: nil) }
+        func item(_ channel: Int, _ title: String, _ hour: Double, _ category: String) -> (channel: Channel, broadcast: Broadcast) {
+            (channels[channel], Broadcast(title: title, category: category, start: evening.addingTimeInterval(hour * 3600)))
+        }
+        let showings = Showing.group([item(0, "Rox", 2, "Série"), item(0, "Rox", 0, "Série"), item(1, "Rox", 1, "Série"),
+                                      item(0, "Le Chien", 3, "Film"), item(0, "Le Chien", 5, "Film")])
+        #expect(showings.map(\.broadcasts.count) == [2, 1, 1, 1])
+        #expect(showings.map(\.channel.slug) == ["a", "b", "a", "a"])
     }
 }

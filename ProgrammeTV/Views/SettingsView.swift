@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Réglages : la clé TMDB de l'utilisateur et les sources de l'app.
+/// Réglages : la vue d'ouverture, la clé TMDB de l'utilisateur et les sources de l'app.
 struct SettingsView: View {
     @Environment(TMDBAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppTab.startKey) private var startTab = AppTab.home
     @State private var key = ""
     @State private var message: String?
     @State private var isChecking = false
@@ -11,6 +12,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Ouvrir l'app sur", selection: $startTab) {
+                        ForEach(AppTab.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                } header: {
+                    Text("Au démarrage")
+                }
+
                 Section {
                     if account.hasKey {
                         Label("Clé enregistrée", systemImage: "checkmark.circle.fill")

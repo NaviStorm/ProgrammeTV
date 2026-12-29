@@ -4,6 +4,7 @@ import SwiftUI
 struct ProgrammeTVApp: App {
     @State private var favorites = Favorites()
     @State private var tmdbAccount = TMDBAccount()
+    @State private var tab = AppTab.start
 
     init() {
         // Cache des logos et des vignettes.
@@ -12,15 +13,12 @@ struct ProgrammeTVApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                HomeView()
-                    .tabItem { Label("Accueil", systemImage: "house") }
-                NowView()
-                    .tabItem { Label("En ce moment", systemImage: "play.tv") }
-                TonightView()
-                    .tabItem { Label("Ce soir", systemImage: "moon.stars") }
-                ChannelsView()
-                    .tabItem { Label("Chaînes", systemImage: "list.bullet") }
+            TabView(selection: $tab) {
+                ForEach(AppTab.allCases) { tab in
+                    tab.view
+                        .tabItem { Label(tab.title, systemImage: tab.symbol) }
+                        .tag(tab)
+                }
             }
             .environment(favorites)
             .environment(tmdbAccount)
