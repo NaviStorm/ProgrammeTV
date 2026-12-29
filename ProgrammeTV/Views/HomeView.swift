@@ -32,7 +32,7 @@ struct HomeView: View {
                             .padding(.horizontal)
                     }
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 14) {
+                        LazyVStack(alignment: .leading, spacing: 12) {
                             ForEach(channels) { ChannelShelf(channel: $0, moment: moment, token: token) }
                             if !channels.isEmpty { SourceFooter().padding(.horizontal) }
                         }
@@ -115,24 +115,34 @@ private struct ChannelShelf: View {
     @State private var position = ScrollPosition(idType: Broadcast.ID.self)
     @ScaledMetric private var cardWidth: CGFloat = 264
     @ScaledMetric private var cardHeight: CGFloat = 66
+    @ScaledMetric private var channelWidth: CGFloat = 72
+    @Environment(Favorites.self) private var favorites
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                NavigationLink(value: channel) {
-                    HStack(spacing: 10) {
-                        ChannelLogo(channel: channel, width: 34)
-                        Text(channel.name).font(.headline)
-                        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
-                    }
-                    .contentShape(.rect)
+        HStack(spacing: 0) {
+            NavigationLink(value: channel) {
+                VStack(spacing: 4) {
+                    ChannelLogo(channel: channel, width: 48)
+                        .overlay(alignment: .topTrailing) {
+                            if favorites.contains(channel) {
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.yellow)
+                                    .offset(x: 6, y: -6)
+                            }
+                        }
+                    Text(channel.name)
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Toute la grille de \(channel.name)")
-                Spacer()
-                FavoriteButton(channel: channel).labelStyle(.iconOnly)
+                .padding(.horizontal, 4)
+                .frame(width: channelWidth, height: cardHeight)
+                .contentShape(.rect)
             }
-            .padding(.horizontal)
+            .buttonStyle(.plain)
+            .contextMenu { FavoriteButton(channel: channel) }
+            .accessibilityLabel("Toute la grille de \(channel.name)")
 
             shelf
         }
@@ -183,7 +193,9 @@ private struct ChannelShelf: View {
                         }
                         .scrollTargetLayout()
                     }
-                    .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .contentMargins(.trailing, 16, for: .scrollContent)
+                    // Les cartes passées ne glissent pas sous le nom de la chaîne.
+                    .clipShape(LeadingClip())
                     .scrollTargetBehavior(.viewAligned)
                     .scrollPosition($position, anchor: .leading)
                     .scrollIndicators(.hidden)
@@ -204,6 +216,13 @@ private struct ChannelShelf: View {
     private func load() async {
         let slug = channel.slug
         state.update(with: await capture { try await GuideService.shared.schedule(channel: slug, day: .today) })
+    }
+}
+
+/// Coupe à gauche seulement : à droite, les cartes vont jusqu'au bord de l'écran.
+private struct LeadingClip: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width + 400, height: rect.height))
     }
 }
 
