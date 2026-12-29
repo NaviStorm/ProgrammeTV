@@ -16,7 +16,7 @@ struct XMLTVEntry: Codable, Hashable, Sendable {
     var actors: [String] = []
 }
 
-/// Lecture du fichier « xmltv_fr.xml.gz ».
+/// Lecture du fichier « xmltv_fr.xz ».
 enum XMLTVFile {
     struct Contents: Sendable {
         /// Noms possibles de chaque chaîne, par identifiant du fichier.
@@ -25,37 +25,19 @@ enum XMLTVFile {
     }
 
     /// Décompresse par morceaux : le fichier fait près de 90 Mo une fois ouvert.
-    static func gunzip(_ source: URL, to destination: URL) throws {
+    static func decompress(_ source: URL, to destination: URL) throws {
         let input = try FileHandle(forReadingFrom: source)
         defer { try? input.close() }
         FileManager.default.createFile(atPath: destination.path, contents: nil)
         let output = try FileHandle(forWritingTo: destination)
         defer { try? output.close() }
-
-        let head = try input.read(upToCount: 4096) ?? Data()
-        guard let start = headerLength(head) else { throw CocoaError(.fileReadCorruptFile) }
-        let filter = try OutputFilter(.decompress, using: .zlib) { data in
+        let filter = try OutputFilter(.decompress, using: .lzma) { data in
             if let data { try output.write(contentsOf: data) }
         }
-        try filter.write(head.dropFirst(start))
         while let data = try input.read(upToCount: 1 << 18), !data.isEmpty {
             try filter.write(data)
         }
         try filter.finalize()
-    }
-
-    private static func headerLength(_ head: Data) -> Int? {
-        let bytes = [UInt8](head)
-        guard bytes.count > 18, bytes[0] == 0x1f, bytes[1] == 0x8b, bytes[2] == 8 else { return nil }
-        let flags = bytes[3]
-        var index = 10
-        if flags & 4 != 0 { index += 2 + Int(bytes[10]) + Int(bytes[11]) << 8 }
-        for flag: UInt8 in [8, 16] where flags & flag != 0 { // Nom du fichier, commentaire.
-            while index < bytes.count, bytes[index] != 0 { index += 1 }
-            index += 1
-        }
-        if flags & 2 != 0 { index += 2 }
-        return index < bytes.count ? index : nil
     }
 
     /// Ne garde que les programmes qui commencent dans `period`.

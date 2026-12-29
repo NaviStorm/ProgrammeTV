@@ -6,7 +6,7 @@ import os
 actor XMLTVGuide {
     static let shared = XMLTVGuide(folder: URL.cachesDirectory.appending(path: "xmltv"))
     static let website = URL(string: "https://xmltvfr.fr")!
-    private static let source = URL(string: "https://xmltvfr.fr/xmltv/xmltv_fr.xml.gz")!
+    private static let source = URL(string: "https://xmltvfr.fr/xmltv/xmltv_fr.xz")!
     private static let log = Logger(subsystem: "com.tandreuperouges.programmetv", category: "XMLTV")
 
     /// Un nom peut désigner plusieurs chaînes du fichier (« Arte.fr », « Arte.be »).
@@ -117,7 +117,7 @@ actor XMLTVGuide {
 
     private static func download(into folder: URL, now: Date) async throws {
         var request = URLRequest(url: source, timeoutInterval: 60)
-        request.allowsExpensiveNetworkAccess = false // 12 Mo : pas en données mobiles.
+        request.allowsExpensiveNetworkAccess = false // Plus de 5 Mo : pas en données mobiles.
         request.allowsConstrainedNetworkAccess = false
         let (archive, response) = try await URLSession.shared.download(for: request)
         defer { try? FileManager.default.removeItem(at: archive) }
@@ -132,7 +132,7 @@ actor XMLTVGuide {
         defer { try? files.removeItem(at: work) }
 
         let xml = work.appending(path: "guide.xml")
-        try XMLTVFile.gunzip(archive, to: xml)
+        try XMLTVFile.decompress(archive, to: xml)
         guard let stream = InputStream(url: xml) else { throw CocoaError(.fileReadUnknown) }
         // D'hier à dans quatre jours, pour tenir quelques jours sans Wi-Fi.
         let contents = try XMLTVFile.read(stream, period: now.addingTimeInterval(-36 * 3600)..<now.addingTimeInterval(4 * 86400))

@@ -55,10 +55,10 @@ struct XMLTVTests {
 
     /// Deux chaînes dont les identifiants ne diffèrent que par une majuscule, comme dans le vrai fichier.
     @Test func installsCompressedFile() async throws {
-        let archive = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).gz")
+        let archive = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).xz")
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { for url in [archive, folder] { try? FileManager.default.removeItem(at: url) } }
-        try #require(Data(base64Encoded: "H4sICAAAAAAC/2d1aWRlLnhtbACd0M0KAiEQAOBXEa9LqRMFwqzHzh16AUkrQU10Cnr7dmkLloUO3YYZ5psfpIfB09Xm7CMLrudH3+gQ702tz5UbdKGVaJ+rbJM3Y411CsUsi2LqX0LlAwmDpd4u1abkWSNbqecgYacANMBmKyXrpJKSs4lYLEKBojf7EBOKd4ziS/6nl5+6s+SN0hqGc8dwNk4Mb3sBfIWseTsBAAA=")).write(to: archive)
+        try #require(Data(base64Encoded: "/Td6WFoAAAFpIt42AgAhARYAAAB0L+Wj4AE6AJVdAB4dCsPg978Q0cMd0om+3sQquG5YDTfqHEF0WOwFk3YMk7xBOOROuENNLlQDlHZyA/XxoPysNRAAP21dv9reJi5SgNOoz2Ntqcj/FAqOE6UIZbJDMSoQbWuPG9AZisrmCRlIHHcO1+PzqOlGD30So1LCpIoIbiPC8KnYlrya3KxwpQRKwEu5wwwgz7l+8IUONYnvIixxAAAAAHyFrHkAAa0BuwIAAKjiQJI+MA2LAgAAAAABWVo=")).write(to: archive)
         try XMLTVGuide.install(archive, into: folder, now: evening)
 
         let grid = ChannelSchedule(broadcasts: [Broadcast(title: "Film", start: evening)], upcomingEvenings: [])
