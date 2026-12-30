@@ -38,4 +38,8 @@ struct FavoritesTests {
         #expect(StartView.documentaries.tab == .fiction && StartView.documentaries.weekKind == .documentary)
         #expect(StartView.films.title == "Films de la semaine" && StartView.home.weekKind == nil)
     }
+
+    @Test func writesTheVersionWithItsBuild() {
+        #expect(AppVersion.text(["CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "29"]) == "Version 1.0.0 (29)")
+    }
 }

@@ -6,6 +6,8 @@ Application iPhone (Swift, SwiftUI, iOS 18 et plus) qui affiche les programmes d
 
 Ouvrir `ProgrammeTV.xcodeproj` dans Xcode, choisir le schéma `ProgrammeTV` et un iPhone, puis ⌘R. Les tests se lancent avec ⌘U. Aucune dépendance externe.
 
+La version affichée en bas des réglages est de la forme `1.0.0 (build)`. Le premier nombre se change dans Xcode (Marketing Version) ; le build est calculé à chaque compilation avec `git rev-list --count HEAD`.
+
 ## Organisation
 
 - `ProgrammeTV/Models` : chaînes, diffusions, heure de Paris

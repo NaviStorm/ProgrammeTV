@@ -16,9 +16,6 @@ struct LegalNoticeView: View {
             }
             Section("Application") {
                 LabeledContent("Nom", value: "Programme TV")
-                if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                    LabeledContent("Version", value: version)
-                }
                 LabeledContent("Licence", value: "Open source / GPL v3")
                 Link("Code source sur GitHub", destination: Publisher.sourceCode)
                 Text("Application développée à l'aide de Claude, l'assistant IA d'Anthropic.")
