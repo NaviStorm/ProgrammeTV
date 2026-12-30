@@ -66,14 +66,14 @@ struct SettingsView: View {
                 }
 
                 Section("Sources") { SourceFooter() }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Text(AppVersion.text)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(.bar)
+
+                Section {
+                    Text(AppVersion.text)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                }
             }
             .navigationTitle("Réglages")
             .navigationBarTitleDisplayMode(.inline)
